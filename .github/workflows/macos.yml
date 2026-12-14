@@ -1,0 +1,33 @@
+name: macOS build and smoke test
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, macos-companion]
+    paths:
+      - 'macOS/**'
+      - 'assets/sprites/**'
+      - '.github/workflows/macos.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  universal:
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build, render and test the menu bar app
+        run: bash macOS/build.sh --smoke
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BlackCat-macOS
+          path: |
+            dist/BlackCatFishCursor-macOS.zip
+            dist/SHA256-macOS.txt
+            dist/Mac-preview.png
+          if-no-files-found: error
+          retention-days: 7
