@@ -24,12 +24,13 @@ for arch in arm64 x86_64; do
 done
 lipo -create "$stage/arm64" "$stage/x86_64" -output "$bin"
 chmod +x "$bin"
-lipo -verify_arch arm64 x86_64 "$bin"
+lipo "$bin" -verify_arch arm64 x86_64
 codesign --force --sign - --timestamp=none "$app"
 codesign --verify --strict --verbose=2 "$app"
 CAT_PROOF="$base/Mac-preview.png" "$bin" --test
 if [ "${1:-}" = "--smoke" ]; then
-    "$bin" --smoke
+    "$bin" --smoke | tee "$stage/smoke.log"
+    grep -q "idle and pause OK" "$stage/smoke.log"
 fi
 ditto -c -k --sequesterRsrc --keepParent "$app" "$base/BlackCatFishCursor-macOS.zip"
 ditto -x -k "$base/BlackCatFishCursor-macOS.zip" "$stage/check"

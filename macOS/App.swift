@@ -82,7 +82,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     NSApp.terminate(nil)
                 }
             }
-        } catch { fputs("Cannot load Black Cat artwork\n",stderr); NSApp.terminate(nil) }
+        } catch { fputs("Cannot load Black Cat artwork\n",stderr); exit(1) }
     }
     func applicationWillTerminate(_ notification:Notification) {
         timer?.invalidate();panel?.orderOut(nil)
