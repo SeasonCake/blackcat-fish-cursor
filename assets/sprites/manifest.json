@@ -1,0 +1,212 @@
+{
+  "dried_fish": {
+    "hx": 0.4448118,
+    "hy": 0.35284521,
+    "anchorX": 0.4448118,
+    "anchorY": 0.35284521
+  },
+  "fish_bone": {
+    "hx": 0.51449201,
+    "hy": 0.11503821,
+    "anchorX": 0.51449201,
+    "anchorY": 0.11503821
+  },
+  "arrow": {
+    "hx": 0.09375,
+    "hy": 0.09375,
+    "anchorX": 0.58125,
+    "anchorY": 0.928125
+  },
+  "arrow_click": {
+    "hx": 0.09375,
+    "hy": 0.09375,
+    "anchorX": 0.58125,
+    "anchorY": 0.928125
+  },
+  "hand": {
+    "hx": 0.375,
+    "hy": 0.1,
+    "anchorX": 0.596875,
+    "anchorY": 0.875
+  },
+  "hand_click": {
+    "hx": 0.375,
+    "hy": 0.1,
+    "anchorX": 0.596875,
+    "anchorY": 0.8125
+  },
+  "person": {
+    "hx": 0.459375,
+    "hy": 0.46875,
+    "anchorX": 0.459375,
+    "anchorY": 0.925
+  },
+  "help": {
+    "hx": 0.125,
+    "hy": 0.21875,
+    "anchorX": 0.58125,
+    "anchorY": 0.934375
+  },
+  "no": {
+    "hx": 0.5,
+    "hy": 0.5,
+    "anchorX": 0.34375,
+    "anchorY": 0.91875
+  },
+  "ibeam": {
+    "hx": 0.3125,
+    "hy": 0.5,
+    "anchorX": 0.678125,
+    "anchorY": 0.93125
+  },
+  "wait_0": {
+    "hx": 0.5,
+    "hy": 0.5,
+    "anchorX": 0.46875,
+    "anchorY": 0.765625
+  },
+  "wait_1": {
+    "hx": 0.5,
+    "hy": 0.5,
+    "anchorX": 0.46875,
+    "anchorY": 0.765625
+  },
+  "wait_2": {
+    "hx": 0.5,
+    "hy": 0.5,
+    "anchorX": 0.46875,
+    "anchorY": 0.765625
+  },
+  "wait_3": {
+    "hx": 0.5,
+    "hy": 0.5,
+    "anchorX": 0.46875,
+    "anchorY": 0.765625
+  },
+  "wait_4": {
+    "hx": 0.5,
+    "hy": 0.5,
+    "anchorX": 0.46875,
+    "anchorY": 0.765625
+  },
+  "wait_5": {
+    "hx": 0.5,
+    "hy": 0.5,
+    "anchorX": 0.46875,
+    "anchorY": 0.765625
+  },
+  "wait_6": {
+    "hx": 0.5,
+    "hy": 0.5,
+    "anchorX": 0.46875,
+    "anchorY": 0.765625
+  },
+  "wait_7": {
+    "hx": 0.5,
+    "hy": 0.5,
+    "anchorX": 0.46875,
+    "anchorY": 0.765625
+  },
+  "appstarting_0": {
+    "hx": 0.09375,
+    "hy": 0.09375,
+    "anchorX": 0.484375,
+    "anchorY": 0.8
+  },
+  "appstarting_1": {
+    "hx": 0.09375,
+    "hy": 0.09375,
+    "anchorX": 0.484375,
+    "anchorY": 0.8
+  },
+  "appstarting_2": {
+    "hx": 0.09375,
+    "hy": 0.09375,
+    "anchorX": 0.484375,
+    "anchorY": 0.8
+  },
+  "appstarting_3": {
+    "hx": 0.09375,
+    "hy": 0.09375,
+    "anchorX": 0.484375,
+    "anchorY": 0.8
+  },
+  "appstarting_4": {
+    "hx": 0.09375,
+    "hy": 0.09375,
+    "anchorX": 0.484375,
+    "anchorY": 0.8
+  },
+  "appstarting_5": {
+    "hx": 0.09375,
+    "hy": 0.09375,
+    "anchorX": 0.484375,
+    "anchorY": 0.8
+  },
+  "appstarting_6": {
+    "hx": 0.09375,
+    "hy": 0.09375,
+    "anchorX": 0.484375,
+    "anchorY": 0.8
+  },
+  "appstarting_7": {
+    "hx": 0.09375,
+    "hy": 0.09375,
+    "anchorX": 0.484375,
+    "anchorY": 0.8
+  },
+  "crosshair": {
+    "hx": 0.5,
+    "hy": 0.5,
+    "anchorX": 0.5,
+    "anchorY": 0.90625
+  },
+  "sizens": {
+    "hx": 0.5,
+    "hy": 0.5,
+    "anchorX": 0.5,
+    "anchorY": 0.90625
+  },
+  "sizewe": {
+    "hx": 0.5,
+    "hy": 0.5,
+    "anchorX": 0.5,
+    "anchorY": 0.53125
+  },
+  "sizenwse": {
+    "hx": 0.5,
+    "hy": 0.5,
+    "anchorX": 0.875,
+    "anchorY": 0.875
+  },
+  "sizenesw": {
+    "hx": 0.5,
+    "hy": 0.5,
+    "anchorX": 0.125,
+    "anchorY": 0.875
+  },
+  "uparrow": {
+    "hx": 0.5,
+    "hy": 0.0625,
+    "anchorX": 0.5,
+    "anchorY": 0.8625
+  },
+  "sizeall": {
+    "hx": 0.5,
+    "hy": 0.5,
+    "anchorX": 0.5,
+    "anchorY": 0.90625
+  },
+  "nwpen": {
+    "hx": 0.078125,
+    "hy": 0.078125,
+    "anchorX": 0.8125,
+    "anchorY": 0.875
+  },
+  "pin": {
+    "hx": 0.5,
+    "hy": 0.93125,
+    "anchorX": 0.5,
+    "anchorY": 0.903125
+  }
+}
