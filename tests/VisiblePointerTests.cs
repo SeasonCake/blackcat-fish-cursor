@@ -69,6 +69,7 @@ namespace BlackCat {
         [STAThread]
         static int Main(string[] args) {
             try {
+                if(args.Length>0 && args[0]=="--parent")return ReliabilityTests.Linked(args);
                 using(var art=new Art())
                 using(var rd=new Renderer())
                 using(var sheet=new Bitmap(720,776)) {

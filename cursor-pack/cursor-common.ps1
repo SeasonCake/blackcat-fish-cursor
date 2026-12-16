@@ -67,6 +67,17 @@ function Save-CursorSnapshot($snapshot) {
     }
 }
 
+function Complete-CursorRestore {
+    if (Test-Path -LiteralPath $BackupFile -PathType Leaf) {
+        $archived = $BackupFile + '.restored'
+        if (Test-Path -LiteralPath $archived -PathType Leaf) {
+            [IO.File]::Replace($BackupFile,$archived,[NullString]::Value)
+        } else {
+            [IO.File]::Move($BackupFile,$archived)
+        }
+    }
+}
+
 function Set-CursorSnapshot($key,$snapshot) {
     foreach ($name in $Names) {
         $id = if ($name -eq '__default__') { '' } else { $name }
@@ -177,6 +188,7 @@ function Invoke-CursorChange([bool]$install) {
             Set-CursorSnapshot $key $before
             throw
         }
+        if (!$install) { Complete-CursorRestore }
     } catch {
         Update-WindowsCursors
         throw

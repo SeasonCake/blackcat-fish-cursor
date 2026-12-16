@@ -4,6 +4,7 @@ cd "$(dirname "$0")/.."
 base="$PWD/dist"
 mkdir -p "$base"
 stage="$(mktemp -d "$base/mac-build.XXXXXX")"
+trap 'rm -rf "$stage"' EXIT
 app="$stage/BlackCatFishCursor.app"
 bin="$app/Contents/MacOS/BlackCatFishCursor"
 res="$app/Contents/Resources"

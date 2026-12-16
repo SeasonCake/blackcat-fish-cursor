@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Text;
 
@@ -9,7 +9,8 @@ namespace BlackCat {
         internal static string FileName { get; private set; }
         internal static void Start(string folder,string exe,string flag) {
             FileName=Path.Combine(folder,"blackcat-diag.log");
-            Write("start "+flag+" exe="+exe);
+            string name=String.IsNullOrEmpty(exe) ? "BlackCatFishCursor.exe" : Path.GetFileName(exe);
+            Write("start "+flag+" exe="+name);
         }
         internal static void Write(string message) {
             if(FileName==null)return;

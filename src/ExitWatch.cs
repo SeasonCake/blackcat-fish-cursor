@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Globalization;
@@ -126,11 +126,14 @@ namespace BlackCat {
             }
         }
 
-        internal static bool MatchesParent(IntPtr handle,long? expected) {
+        internal static string ImagePath(IntPtr handle) {
             var path=new StringBuilder(32768);
             uint length=(uint)path.Capacity;
-            if(!Win.QueryFullProcessImageName(handle,0,path,ref length) ||
-               !String.Equals(path.ToString(),Application.ExecutablePath,StringComparison.OrdinalIgnoreCase))return false;
+            return Win.QueryFullProcessImageName(handle,0,path,ref length) ? path.ToString(0,(int)length) : null;
+        }
+        internal static bool MatchesParent(IntPtr handle,long? expected) {
+            string parent=ImagePath(handle),self=ImagePath(new IntPtr(-1));
+            if(parent==null || self==null || !String.Equals(parent,self,StringComparison.OrdinalIgnoreCase))return false;
             long created,exit,kernel,user;
             return !expected.HasValue || (Win.GetProcessTimes(handle,out created,out exit,out kernel,out user) &&
                 DateTime.FromFileTimeUtc(created).Ticks==expected.Value);

@@ -1,4 +1,4 @@
-﻿using Microsoft.Win32;
+using Microsoft.Win32;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -42,11 +42,12 @@ namespace BlackCat {
                 }
                 try {
                     DiagLog.Start(Settings.Home,Application.ExecutablePath,flag);
+                    Settings initial=null;
                     if(flag=="--native") {
                         CursorSlots.Reload();
-                        var options=Settings.Load();
-                        options.PreferredMode=1;options.MarkDirty();
-                        if(!options.Save())return 1;
+                        initial=Settings.Load();
+                        initial.PreferredMode=1;initial.MarkDirty();
+                        initial.Save();
                     }
                     Application.EnableVisualStyles();
                     Application.SetCompatibleTextRenderingDefault(false);
@@ -58,7 +59,7 @@ namespace BlackCat {
                         Application.ThreadException+=delegate(object sender,ThreadExceptionEventArgs e) {
                             live.Stop();Error(e.Exception);Application.Exit();
                         };
-                        using(var tray=new Tray(live,flag=="--startup"))Application.Run(tray);
+                        using(var tray=new Tray(live,flag=="--startup",initial))Application.Run(tray);
                     }
                 } catch(Exception e) {
                     DiagLog.Write("startup failed "+e.GetType().Name);
@@ -339,7 +340,7 @@ namespace BlackCat {
                     return Blocked(now);
                 }
 
-                blockedAt=-1;Timer(true);
+                blockedAt=-1;
                 bool down=(Win.GetAsyncKeyState(Win.GetSystemMetrics(23)!=0 ? 2 : 1)&0x8000)!=0;
                 if((point-oldPoint).Length>0 || role!=oldRole || down!=oldDown)idle=now;
                 oldPoint=point;oldRole=role;oldDown=down;
@@ -360,8 +361,10 @@ namespace BlackCat {
                         layer.Clear();ResetMotion();
                     }
                 }
-                if(now-idle<.45 || motion.Stars.Count!=0)return 90;
-                return now-idle>1.5 && motion.Settled ? 24 : 60;
+                int hz=now-idle<.45 || motion.Stars.Count!=0 ? 90 :
+                    now-idle>1.5 && motion.Settled ? 24 : 60;
+                Timer(hz>=60);
+                return hz;
             }
             int Blocked(double now) {
                 if(layer!=null)layer.Clear();

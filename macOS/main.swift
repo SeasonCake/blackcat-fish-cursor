@@ -21,8 +21,40 @@ func exercise(_ root:URL) throws {
         }
     }
     try art.setPNG(Data(contentsOf:root.appendingPathComponent("app.png")))
-    precondition(art.custom != nil)
-    print("5760 physics steps, 3 styles, 2 modes, screen edges, PNG and assets OK")
+    precondition(art.custom != nil && art.customAnchor.y < 0.3)
+    // Verify 4096x4096 custom PNGs downscale cleanly without stalling the main thread.
+    let bigRep=NSBitmapImageRep(bitmapDataPlanes:nil,pixelsWide:4096,pixelsHigh:4096,bitsPerSample:8,samplesPerPixel:4,hasAlpha:true,isPlanar:false,colorSpaceName:.deviceRGB,bytesPerRow:4096*4,bitsPerPixel:32)!
+    if let ptr=bigRep.bitmapData {
+        let stride=bigRep.bytesPerRow
+        ptr.assign(repeating:0,count:stride*4096)
+        for y in 3920..<4020 {
+            for x in 1800..<2300 {
+                let off=y*stride+x*4
+                ptr[off]=255;ptr[off+1]=180;ptr[off+2]=40;ptr[off+3]=255
+            }
+        }
+    }
+    let bigPng=bigRep.representation(using:.png,properties:[:])!
+    let t0=ProcessInfo.processInfo.systemUptime
+    try art.setPNG(bigPng)
+    let elapsed=ProcessInfo.processInfo.systemUptime-t0
+    precondition(elapsed<2.0 && art.custom != nil)
+    precondition(art.custom!.size.width<=256 && art.custom!.size.height<=256)
+    precondition(art.customAnchor.y>0.9 && abs(art.customAnchor.x-0.5)<0.05)
+    // Verify multi-monitor top-edge (y == maxY), shared borders, stacked screens, and nearest fallback.
+    let sideBySide=[NSRect(x:0,y:0,width:1440,height:900),NSRect(x:1440,y:0,width:1920,height:1080)]
+    precondition(screenIndex(for:NSPoint(x:2000,y:1080),in:sideBySide)==1)
+    precondition(screenIndex(for:NSPoint(x:1440,y:500),in:sideBySide)==1)
+    precondition(screenIndex(for:NSPoint(x:1439,y:900),in:sideBySide)==0)
+    precondition(screenIndex(for:NSPoint(x:3400,y:1100),in:sideBySide)==1)
+    let stacked=[NSRect(x:0,y:0,width:1440,height:900),NSRect(x:0,y:900,width:1440,height:900)]
+    precondition(screenIndex(for:NSPoint(x:500,y:1800),in:stacked)==1)
+    precondition(screenIndex(for:NSPoint(x:500,y:900),in:stacked)==1)
+    // Verify settled state after resting at a stationary pointer.
+    m.reset();s=Options()
+    for _ in 0..<120 { m.step(s,at:V(100,100),cursor:.cat,down:false,dt:1.0/60) }
+    precondition(m.settled)
+    print("5760 physics steps, 3 styles, 2 modes, screen edges, 4096 PNG, multi-monitor, idle settle and assets OK")
     guard let path=ProcessInfo.processInfo.environment["CAT_PROOF"] else {return}
     let rep=NSBitmapImageRep(bitmapDataPlanes:nil,pixelsWide:1200,pixelsHigh:448,bitsPerSample:8,samplesPerPixel:4,hasAlpha:true,isPlanar:false,colorSpaceName:.deviceRGB,bytesPerRow:0,bitsPerPixel:0)!
     let context=NSGraphicsContext(bitmapImageRep:rep)!

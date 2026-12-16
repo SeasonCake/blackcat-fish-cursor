@@ -21,14 +21,47 @@ final class Artwork {
               (CGImageSourceGetType(src) as String?) == "public.png",
               let props=CGImageSourceCopyPropertiesAtIndex(src,0,nil) as? [CFString:Any],
               let w=props[kCGImagePropertyPixelWidth] as? Int,let h=props[kCGImagePropertyPixelHeight] as? Int,
-              w<=4096,h<=4096,let cg=CGImageSourceCreateImageAtIndex(src,0,nil)
+              w>0,h>0,w<=4096,h<=4096
         else { throw CocoaError(.fileReadCorruptFile) }
-        let b=NSBitmapImageRep(cgImage:cg)
-        for y in 0..<h {
-            let row=(0..<w).filter{ (b.colorAt(x:$0,y:y)?.alphaComponent ?? 0)>0.4 }
-            if let left=row.first, let right=row.last {
-                customAnchor=V(Double(left+right+1)/Double(2*w),Double(y)/Double(h))
-                custom=NSImage(cgImage:cg,size:NSSize(width:w,height:h))
+        let cg:CGImage?
+        if max(w,h)>256 {
+            let opts:[CFString:Any]=[
+                kCGImageSourceCreateThumbnailFromImageAlways:true,
+                kCGImageSourceCreateThumbnailWithTransform:true,
+                kCGImageSourceThumbnailMaxPixelSize:256,
+                kCGImageSourceShouldCacheImmediately:true
+            ]
+            cg=CGImageSourceCreateThumbnailAtIndex(src,0,opts as CFDictionary)
+        } else {
+            cg=CGImageSourceCreateImageAtIndex(src,0,nil)
+        }
+        guard let image=cg else { throw CocoaError(.fileReadCorruptFile) }
+        let tw=image.width, th=image.height
+        guard tw>0,th>0 else { throw CocoaError(.fileReadCorruptFile) }
+        var pixels=[UInt8](repeating:0,count:tw*th*4)
+        let drawn:Bool=pixels.withUnsafeMutableBytes { buf in
+            guard let base=buf.baseAddress,
+                  let ctx=CGContext(data:base,width:tw,height:th,bitsPerComponent:8,bytesPerRow:tw*4,
+                                    space:CGColorSpaceCreateDeviceRGB(),
+                                    bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue)
+            else { return false }
+            ctx.interpolationQuality = .high
+            ctx.draw(image,in:CGRect(x:0,y:0,width:tw,height:th))
+            return true
+        }
+        guard drawn else { throw CocoaError(.fileReadCorruptFile) }
+        for y in 0..<th {
+            var left = -1, right = -1
+            let row=y*tw*4
+            for x in 0..<tw {
+                if pixels[row+x*4+3]>102 {
+                    if left<0 { left=x }
+                    right=x
+                }
+            }
+            if left>=0 {
+                customAnchor=V(Double(left+right+1)/Double(2*tw),Double(y)/Double(th))
+                custom=NSImage(cgImage:image,size:NSSize(width:tw,height:th))
                 return
             }
         }

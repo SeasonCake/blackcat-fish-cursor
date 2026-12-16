@@ -1,4 +1,4 @@
-﻿// Offline only. No Live, Tray, Layer, real Startup directory or system cursor writes.
+// Offline only. No Live, Tray, Layer, real Startup directory or system cursor writes.
 using System;
 using System.Diagnostics;
 using System.Drawing;
@@ -57,6 +57,11 @@ namespace BlackCat {
                 Check(!s.Save() && s.Saved==SaveStatus.Failed && s.Dirty,"locked primary save");
             }
             Check(Directory.GetFiles(dir,"*.tmp").Length==0 && s.Save() && !s.Dirty,"save retry cleanup");
+            s.PreferredMode=1;s.Style=2;s.Charm=2;s.CursorSize=80;s.CharmSize=60;s.Length=72;s.Strength=1.4;s.Sparkles=false;
+            s.ResetEffects();
+            Check(s.PreferredMode==1 && s.Charm==2 && s.CustomPng.EndsWith("private=charm.png") &&
+                s.Style==0 && s.CursorSize==56 && s.CharmSize==44 && s.Length==48 &&
+                Math.Abs(s.Strength-1)<1e-6 && s.Sparkles,"reset effects preserves mode and charm");
             File.Delete(file);
             Check(Settings.Load(file).Loaded==LoadStatus.Backup,"missing primary");
             File.WriteAllText(file+".bak","bad");
@@ -135,7 +140,7 @@ namespace BlackCat {
             motion.Step(s,new V(),"arrow",false,.01);
             Check(slots.Present(32512,motion,s,0) && slots.IsDirty,"dirty test fixture");
         }
-        static void ExitWatchTests(Art art) {
+        static void ParentBinding() {
             using(var proc=Process.GetCurrentProcess()) {
                 IntPtr handle=Win.OpenProcess(0x00101000,false,(uint)proc.Id);
                 try {
@@ -144,6 +149,30 @@ namespace BlackCat {
                         !ExitWatch.MatchesParent(handle,ticks+1),"native handle binding");
                 } finally { Win.CloseHandle(handle); }
             }
+        }
+        // tools\test-native.ps1 runs a copy through a junction. Like ExitWatch, the copy
+        // starts a helper from its own launch path, and the helper verifies its parent.
+        internal static int Linked(string[] args) {
+            if(args.Length==3) {
+                IntPtr parent=Win.OpenProcess(0x00101000,false,UInt32.Parse(args[1]));
+                if(parent==IntPtr.Zero)return 3;
+                try { return ExitWatch.MatchesParent(parent,Int64.Parse(args[2])) ? 0 : 3; }
+                finally { Win.CloseHandle(parent); }
+            }
+            ParentBinding();
+            using(var self=Process.GetCurrentProcess()) {
+                Check(!String.Equals(ExitWatch.ImagePath(self.Handle),Application.ExecutablePath,
+                    StringComparison.OrdinalIgnoreCase),"junction launch path was not reproduced");
+                var info=new ProcessStartInfo(Application.ExecutablePath,
+                    "--parent "+self.Id+" "+self.StartTime.ToUniversalTime().Ticks) { UseShellExecute=false,CreateNoWindow=true };
+                using(var helper=Process.Start(info))
+                    Check(helper.WaitForExit(10000) && helper.ExitCode==0,"helper rejected a parent launched through a junction");
+            }
+            Console.WriteLine("Junction parent binding OK");
+            return 0;
+        }
+        static void ExitWatchTests(Art art) {
+            ParentBinding();
             int starts=0,restores=0;
             Probe probe=null;
             var slots=MockSlots(delegate { restores++;return restores>1; });
@@ -295,6 +324,9 @@ namespace BlackCat {
         }
         static void DiagTests(string dir) {
             DiagLog.Start(dir,Application.ExecutablePath,"--startup");
+            string first=File.ReadAllText(DiagLog.FileName);
+            Check(first.Contains("exe="+Path.GetFileName(Application.ExecutablePath)) && !first.Contains(dir) &&
+                !first.Contains(":\\"),"diag log omits full path");
             File.WriteAllText(DiagLog.FileName,new string('a',65530));
             DiagLog.Write("watcher ready ms=10");
             Check(File.Exists(DiagLog.FileName+".prev") && new FileInfo(DiagLog.FileName).Length<65536,"rotation");

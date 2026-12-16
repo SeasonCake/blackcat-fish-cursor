@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
@@ -29,7 +29,7 @@ namespace BlackCat {
         internal static readonly string[] Modes={"弹性黑猫 + 挂小鱼干","仅挂小鱼干（保留原生光标）","暂停"};
         internal static readonly string[] Styles={"果冻拉伸","Q弹微倾","随向旋转"};
         internal static readonly string[] Charms={"金黄小鱼干","迷你鱼骨头","浏览自定义 PNG…"};
-        internal Settings Options=Settings.Load();
+        internal Settings Options;
         readonly NotifyIcon icon=new NotifyIcon();
         readonly ContextMenuStrip menu=new ContextMenuStrip();
         readonly Timer saveTimer=new Timer(),refreshTimer=new Timer { Interval=400 },boot=new Timer { Interval=2000 };
@@ -48,8 +48,9 @@ namespace BlackCat {
         RuntimeStatus status;
         StartupInfo startupInfo=new StartupInfo();
 
-        public Tray(Live runtime,bool quietLaunch) {
+        public Tray(Live runtime,bool quietLaunch,Settings initial=null) {
             live=runtime;
+            Options=initial ?? Settings.Load();
             IntPtr hwnd=dispatcher.Handle;
             DiagLog.Write("settings "+Options.Loaded);
             mascot=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
@@ -105,7 +106,10 @@ namespace BlackCat {
             epoch=live.Apply(Options,sprite,fallback,Intent.Select);
             Refresh();
             icon.Visible=true;boot.Start();
-            if(fallback)Tip("暂用金黄小鱼干","自定义 PNG 暂时无法读取，已保留原路径。可在设置中重试。");
+            if(Options.Dirty) {
+                Tip("设置未保存","请检查目录的写入权限，程序将自动重试。");
+                saveTimer.Interval=3000;saveTimer.Start();
+            } else if(fallback)Tip("暂用金黄小鱼干","自定义 PNG 暂时无法读取，已保留原路径。可在设置中重试。");
             live.Start();
         }
         void Tip(string title,string text) {
@@ -180,7 +184,7 @@ namespace BlackCat {
             }
             Refresh();
         }
-        internal void Defaults() { Options=new Settings();fallback=false;Apply(Intent.Select,null,true); }
+        internal void Defaults() { Options.ResetEffects();Apply(Intent.Update,null,true); }
         internal void Restore() { Apply(Intent.Pause,null,false); }
         internal void Retry() {
             Sprite custom=fallback ? Art.LoadCharm(Options,out fallback) : null;

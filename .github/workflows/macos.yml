@@ -3,7 +3,7 @@ name: macOS build and smoke test
 on:
   workflow_dispatch:
   push:
-    branches: [main, macos-companion]
+    branches: [main]
     paths:
       - 'macOS/**'
       - 'assets/sprites/**'

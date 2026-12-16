@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -19,6 +19,11 @@ namespace BlackCat {
         public bool Sparkles = true;
         public string CustomPng = "";
         public Settings Copy() { return (Settings)MemberwiseClone(); }
+        public void ResetEffects() {
+            var d=new Settings();
+            Style=d.Style;CursorSize=d.CursorSize;CharmSize=d.CharmSize;
+            Length=d.Length;Strength=d.Strength;MaxStretch=d.MaxStretch;Sparkles=d.Sparkles;
+        }
 
         // Demo scenes set Mode directly. Only the render thread uses a projected mode.
         int? frameMode;

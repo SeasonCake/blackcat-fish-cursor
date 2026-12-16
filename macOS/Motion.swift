@@ -44,6 +44,9 @@ final class Motion {
     private(set) var sparks = V()
     private(set) var kind = Kind.cat
     private(set) var pressed = false
+    var settled: Bool {
+        ready && life <= 0 && velocity.length < 1 && (rope[5] - previous[5]).length < 0.16
+    }
     func reset() {
         ready=false; held=false; velocity=V(); tilt=0; tiltSpeed=0; spin=0
         angle=0; squash=0; speed=0; life=0; sx=1; sy=1
