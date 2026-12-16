@@ -96,9 +96,37 @@ function Get-DefaultCursors {
     return $defaults
 }
 
+function Request-BlackCatPause($signal, $ack) {
+    if ($null -ne $ack) { [void]$ack.Reset() }
+    [void]$signal.Set()
+    if ($null -ne $ack -and !$ack.WaitOne(1500)) {
+        throw '黑猫尚未确认还原，光标方案未改动。请稍后重试。'
+    }
+}
+
 function Suspend-BlackCat {
     try {
         $signal = [Threading.EventWaitHandle]::OpenExisting('Local\BlackCatFishCursor.Pause')
+    } catch [Threading.WaitHandleCannotBeOpenedException] {
+        return
+    }
+    $ack = $null
+    try {
+        try {
+            $ack = [Threading.EventWaitHandle]::OpenExisting('Local\BlackCatFishCursor.PauseAck')
+        } catch [Threading.WaitHandleCannotBeOpenedException] {
+            # Older versions have only the pause event.
+        }
+        Request-BlackCatPause $signal $ack
+    } finally {
+        if ($null -ne $ack) { $ack.Dispose() }
+        $signal.Dispose()
+    }
+}
+
+function Resume-BlackCat {
+    try {
+        $signal = [Threading.EventWaitHandle]::OpenExisting('Local\BlackCatFishCursor.Resume')
     } catch [Threading.WaitHandleCannotBeOpenedException] {
         return
     }

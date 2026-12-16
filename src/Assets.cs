@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -9,53 +9,120 @@ using System.Text;
 using System.Web.Script.Serialization;
 
 namespace BlackCat {
+    internal enum LoadStatus { Loaded, Backup, Defaults, Damaged }
+    internal enum SaveStatus { Clean, Pending, Failed }
+
     internal sealed class Settings {
-        public int Mode, Style, Charm;
+        public int PreferredMode, Style, Charm;
         public int CursorSize = 56, CharmSize = 44, Length = 48;
         public double Strength = 1, MaxStretch = 1.55;
         public bool Sparkles = true;
         public string CustomPng = "";
         public Settings Copy() { return (Settings)MemberwiseClone(); }
 
-        public static readonly string Home = AppDomain.CurrentDomain.BaseDirectory;
-        static readonly string FileName = Path.Combine(Home, "settings.ini");
-        static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
-        static double Number(string s, double fallback, double low, double high) {
-            double v;
-            if (!double.TryParse(s, NumberStyles.Float, Inv, out v) || double.IsNaN(v) || double.IsInfinity(v)) return fallback;
-            return Math.Max(low,Math.Min(high,v));
+        // Demo scenes set Mode directly. Only the render thread uses a projected mode.
+        int? frameMode;
+        public int Mode { get { return frameMode ?? PreferredMode; } set { PreferredMode=value; } }
+        public Settings ForRender(int effectiveMode,bool customFallback) {
+            Settings frame=Copy();
+            frame.frameMode=effectiveMode;
+            if(customFallback)frame.Charm=0;
+            return frame;
         }
+        public static readonly string Home = AppDomain.CurrentDomain.BaseDirectory;
+        string fileName=Path.Combine(Home,"settings.ini");
+        public LoadStatus Loaded { get; private set; }
+        public SaveStatus Saved { get; private set; }
+        public bool Dirty { get { return Saved!=SaveStatus.Clean; } }
+        public void MarkDirty() { Saved=SaveStatus.Pending; }
 
-        public static Settings Load() {
-            Settings s = new Settings();
-            if (!File.Exists(FileName)) return s;
-            foreach (string line in File.ReadAllLines(FileName,Encoding.UTF8)) {
-                int eq = line.IndexOf('=');
-                if (eq < 1) continue;
-                string value = line.Substring(eq+1).Trim();
-                switch (line.Substring(0,eq).Trim().ToLowerInvariant()) {
-                    case "mode": s.Mode = (int)Number(value,0,0,2); break;
-                    case "style": s.Style = (int)Number(value,0,0,2); break;
-                    case "charm": s.Charm = (int)Number(value,0,0,2); break;
-                    case "cursorsize": s.CursorSize = (int)Number(value,56,36,96); break;
-                    case "charmsize": s.CharmSize = (int)Number(value,44,28,72); break;
-                    case "ropelength": s.Length = (int)Number(value,48,24,96); break;
-                    case "strength": s.Strength = Number(value,1,0,1.5); break;
-                    case "maxstretch": s.MaxStretch = Number(value,1.55,1,2.2); break;
-                    case "sparkles": s.Sparkles = value!="0" && value.ToLowerInvariant()!="false"; break;
-                    case "custompng": s.CustomPng = value; break;
-                }
+        static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+        static double Number(string value,double low,double high,bool integer=true) {
+            double n;
+            if(!double.TryParse(value,NumberStyles.Float,Inv,out n) || Double.IsNaN(n) ||
+               Double.IsInfinity(n) || (integer && Math.Truncate(n)!=n))
+                throw new InvalidDataException();
+            return Math.Max(low,Math.Min(high,n));
+        }
+        static Settings Parse(string path) {
+            var fields=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+            foreach(string raw in File.ReadAllLines(path,new UTF8Encoding(false,true))) {
+                string line=raw.Trim();
+                if(line.Length==0 || line[0]==';' || line[0]=='#' ||
+                   line.Equals("[BlackCat]",StringComparison.OrdinalIgnoreCase))continue;
+                int eq=line.IndexOf('=');
+                if(eq<1 || line.IndexOf('\0')>=0)throw new InvalidDataException();
+                fields.Add(line.Substring(0,eq).Trim(),line.Substring(eq+1).Trim());
             }
+            // The writer always emits all ten fields, including an empty CustomPng.
+            string stars=fields["Sparkles"].ToLowerInvariant();
+            if(stars!="true" && stars!="false" && stars!="0" && stars!="1")throw new InvalidDataException();
+            return new Settings {
+                PreferredMode=(int)Number(fields["Mode"],0,2), Style=(int)Number(fields["Style"],0,2),
+                Charm=(int)Number(fields["Charm"],0,2), CursorSize=(int)Number(fields["CursorSize"],36,96),
+                CharmSize=(int)Number(fields["CharmSize"],28,72), Length=(int)Number(fields["RopeLength"],24,96),
+                Strength=Number(fields["Strength"],0,1.5,false), MaxStretch=Number(fields["MaxStretch"],1,2.2,false),
+                Sparkles=stars=="1" || stars=="true", CustomPng=fields["CustomPng"]
+            };
+        }
+        static Settings Read(string path) {
+            try { return Parse(path); } catch(Exception) { return null; }
+        }
+        public static Settings Load() { return Load(Path.Combine(Home,"settings.ini")); }
+        internal static Settings Load(string path) {
+            Settings s=Read(path);
+            if(s==null) {
+                bool damaged=File.Exists(path);
+                if(damaged) {
+                    try { File.Copy(path,path+".corrupt",true); } catch(Exception) {}
+                }
+                s=Read(path+".bak");
+                if(s!=null)s.Loaded=LoadStatus.Backup;
+                else s=new Settings { Loaded=damaged || File.Exists(path+".bak") ? LoadStatus.Damaged : LoadStatus.Defaults };
+            }
+            s.fileName=path;
             return s;
         }
-        public void Save() {
-            string text = string.Format(Inv,
+        string Serialize() {
+            return string.Format(Inv,
                 "[BlackCat]\r\nMode={0}\r\nStyle={1}\r\nCharm={2}\r\nCursorSize={3}\r\nCharmSize={4}\r\nRopeLength={5}\r\nStrength={6:0.##}\r\nMaxStretch={7:0.##}\r\nSparkles={8}\r\nCustomPng={9}\r\n",
-                Mode,Style,Charm,CursorSize,CharmSize,Length,Strength,MaxStretch,Sparkles ? 1 : 0,CustomPng);
-            string tmp = FileName+".new";
-            File.WriteAllText(tmp,text,Encoding.UTF8);
-            if (File.Exists(FileName)) File.Replace(tmp,FileName,null);
-            else File.Move(tmp,FileName);
+                PreferredMode,Style,Charm,CursorSize,CharmSize,Length,Strength,MaxStretch,Sparkles ? 1 : 0,CustomPng);
+        }
+        void Commit() {
+            string tmp=fileName+"."+Guid.NewGuid().ToString("N")+".tmp";
+            try {
+                string data=Serialize();
+                using(var stream=new FileStream(tmp,FileMode.CreateNew,FileAccess.Write,FileShare.None))
+                using(var writer=new StreamWriter(stream,Encoding.UTF8)) {
+                    writer.Write(data);
+                    writer.Flush();
+                    stream.Flush(true);
+                }
+                if(Parse(tmp).Serialize()!=data)throw new InvalidDataException();
+                if(File.Exists(fileName)) {
+                    // Never rotate a broken primary over the only readable backup.
+                    string backup=Read(fileName)==null ? null : fileName+".bak";
+                    File.Replace(tmp,fileName,backup);
+                } else File.Move(tmp,fileName);
+            } finally {
+                try { File.Delete(tmp); } catch(Exception) {}
+            }
+        }
+        public bool Save() {
+            if(!Dirty)return true;
+            for(int attempt=0;attempt<3;attempt++) {
+                try {
+                    Commit();
+                    Saved=SaveStatus.Clean;
+                    Loaded=LoadStatus.Loaded;
+                    return true;
+                } catch(IOException) {
+                    if(attempt<2)System.Threading.Thread.Sleep(30*(attempt+1));
+                } catch(Exception) { break; }
+            }
+            Saved=SaveStatus.Failed;
+            DiagLog.Write("settings save failed");
+            return false;
         }
     }
 
@@ -95,12 +162,19 @@ namespace BlackCat {
                 sprites.Add(item.Key,s);
             }
             string[] required = {"arrow","arrow_click","hand","hand_click","ibeam","no","sizens",
-                "sizewe","sizenwse","sizenesw","sizeall","dried_fish","fish_bone"};
+                "sizewe","sizenwse","sizenesw","sizeall","crosshair","uparrow","dried_fish","fish_bone"};
             foreach (string key in required) Require(key);
             for (int i=0;i<8;i++) { Require("wait_"+i); Require("appstarting_"+i); }
         }
         void Require(string name) {
             if (!sprites.ContainsKey(name)) throw new InvalidDataException("缺少图像 " + name);
+        }
+
+        internal static Sprite LoadCharm(Settings s,out bool fallback) {
+            fallback=false;
+            if(s.Charm!=2)return null;
+            try { return ReadCharm(s.CustomPng); }
+            catch(Exception) { fallback=true;return null; }
         }
 
         public static Sprite ReadCharm(string path) {

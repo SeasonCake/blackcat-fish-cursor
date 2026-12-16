@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 
@@ -148,7 +148,14 @@ namespace BlackCat {
             return new V(result.X*(1+squash*.7),result.Y*(1-squash)).Rotate(angle);
         }
 
+        internal static int ConstraintPasses(double displacement) {
+            return 6+Math.Min(4,(int)(displacement/16));
+        }
+        internal bool Settled {
+            get { return Stars.Count==0 && velocity.Length<1 && (Rope[N-1]-previous[N-1]).Length<.16; }
+        }
         void RopeStep(V root,double segment,double dt) {
+            int passes=ConstraintPasses((root-Rope[0]).Length);
             Rope[0]=root;
             V gravity=new V(Math.Sin(clock*2.55)*130+Math.Sin(clock*1.37)*39,1980);
             double drag=Math.Exp(-3.75*dt)*dt/lastStep;
@@ -159,7 +166,7 @@ namespace BlackCat {
                 previous[i]=p;
             }
             lastStep=dt;
-            for (int pass=0;pass<6;pass++) {
+            for (int pass=0;pass<passes;pass++) {
                 for (int i=1;i<N;i++) {
                     V d=Rope[i]-Rope[i-1];
                     double n=d.Length;

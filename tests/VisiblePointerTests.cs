@@ -66,6 +66,7 @@ namespace BlackCat {
                 }
             } finally {Check(Win.DestroyCursor(h),"cursor leak");frames++;}
         }
+        [STAThread]
         static int Main(string[] args) {
             try {
                 using(var art=new Art())
@@ -73,7 +74,7 @@ namespace BlackCat {
                 using(var sheet=new Bitmap(720,776)) {
                     var settings=new Settings();
                     var motion=new Motion(art);
-                    var roles=new[]{"arrow","hand","wait","appstarting","ibeam","sizewe","sizenwse","sizenesw","sizeall","sizens","no"};
+                    var roles=new[]{"arrow","hand","wait","appstarting","ibeam","sizewe","sizenwse","sizenesw","sizeall","sizens","no","crosshair","uparrow"};
                     using(var g=Graphics.FromImage(sheet)){
                         for(int k=0;k<8;k++) {
                             motion.Reset();settings.Style=(k==2?1:0);
@@ -119,6 +120,7 @@ namespace BlackCat {
                     var delay=new ResumeDelay();
                     Check(!delay.CanDraw(true,1)&&!delay.CanDraw(false,1.05)&&!delay.CanDraw(true,1.10)
                        &&!delay.CanDraw(false,1.22)&&delay.CanDraw(false,1.29),"shell transitions");
+                    ReliabilityTests.Run(art);
                     Console.WriteLine("frames={0} GDI delta={1} USER delta={2} worst mean={3:F4} max channel delta={4}",frames,gdiDelta,userDelta,worst,maxdelta);
                 }
                 return 0;
@@ -126,6 +128,3 @@ namespace BlackCat {
         }
     }
 }
-
-
-

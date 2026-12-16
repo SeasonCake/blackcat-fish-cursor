@@ -9,7 +9,33 @@ foreach ($file in Get-ChildItem -LiteralPath $root -Filter '*.ps1' -File -Recurs
     $null = [System.Management.Automation.Language.Parser]::ParseFile($file.FullName,[ref]$null,[ref]$errors)
     if ($errors) { throw $errors[0] }
 }
+$startup = [IO.File]::ReadAllText((Join-Path $root 'tools\startup.ps1'))
+foreach ($expected in @('$link.Arguments = ''--startup''','$link.Description = ''黑猫小鱼干''',
+        '$link.TargetPath = $exe','$link.WorkingDirectory = $root','$link.IconLocation = $exe + '',0''')) {
+    if (!$startup.Contains($expected)) { throw "Shortcut field missing $expected" }
+}
 . (Join-Path $root 'cursor-pack\cursor-common.ps1')
+# Exercise the handshake without opening any named event from the desktop session.
+$pause = [pscustomobject]@{ sent = $false }
+$ack = [pscustomobject]@{ resetSeen = $false; responds = $true }
+$pause | Add-Member ScriptMethod Set { $this.sent = $true }
+$ack | Add-Member ScriptMethod Reset { $this.resetSeen = $true }
+$ack | Add-Member ScriptMethod WaitOne {
+    param($ms)
+    if ($ms -ne 1500 -or !$pause.sent -or !$this.resetSeen) { throw 'Invalid pause handshake' }
+    return $this.responds
+}
+Request-BlackCatPause $pause $ack
+$pause.sent = $false
+Request-BlackCatPause $pause $null
+if (!$pause.sent) { throw 'Legacy pause failed' }
+$ack.responds = $false
+try {
+    Request-BlackCatPause $pause $ack
+    throw 'Missing timeout refusal'
+} catch {
+    if ($_.Exception.Message -notlike '黑猫尚未确认还原*') { throw }
+}
 $BackupFile = Join-Path $PSScriptRoot ('mock-' + [guid]::NewGuid().ToString() + '.json')
 $mock = [pscustomobject]@{ fields = @{} }
 $mock | Add-Member ScriptMethod GetValueNames { return [string[]]$this.fields.Keys }
@@ -49,7 +75,7 @@ try {
         $mock.fields['CursorBaseSize'].value -ne 48 -or $mock.fields['Scheme Source'].value -ne 2) {
         throw 'Backup restoration mismatch'
     }
-    Write-Host "PowerShell $($PSVersionTable.PSVersion) OK. Syntax, BOM, paths, backup and restore passed with a mock key."
+    Write-Host "PowerShell $($PSVersionTable.PSVersion) OK. Syntax, BOM, startup flags, pause acknowledgement, paths, backup and restore passed with a mock key."
 } finally {
     if (Test-Path -LiteralPath $BackupFile) { [IO.File]::Delete($BackupFile) }
 }

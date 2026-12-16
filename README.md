@@ -26,8 +26,8 @@ macOS 13 及以上，支持 Apple 芯片和 Intel。打开应用，点菜单栏�
 
 
 1. 下载上面的 ZIP，完整解压到有写入权限的目录。双击 `BlackCatFishCursor.exe`。日常运行无需 Python 或管理员权限。
-2. 甩一下鼠标，急停，再按住左键。试试把指针移到链接上，或划选一行文字。
-3. 双击任务栏托盘里的抱鱼黑猫调参数。右键可以直接选果冻拉伸、Q 弹微倾或随向旋转。挂件可以换成鱼骨，也可以用你自己的透明 PNG。
+2. 甩一下鼠标，急停，再按住鼠标主键。试试把指针移到链接上，或划选一行文字。
+3. 左键点击任务栏托盘里的抱鱼黑猫调参数，设置中可开启「开机自动启动」。右键可以直接选果冻拉伸、Q 弹微倾或随向旋转。挂件可以换成鱼骨，也可以用你自己的透明 PNG。
 
 | 想要的效果 | 在哪里选 |
 | --- | --- |
@@ -39,7 +39,7 @@ macOS 13 及以上，支持 Apple 芯片和 Intel。打开应用，点菜单栏�
 
 ### Windows quick start
 
-Extract the entire release ZIP and run `BlackCatFishCursor.exe`. The tray menu is in Chinese. Double-click the cat to adjust the physics. Right-click for modes and charms. Use **仅挂小鱼干** to keep your current pointer, or **暂停** to pause. The separate 17-role Windows theme is optional.
+Extract the entire release ZIP and run `BlackCatFishCursor.exe`. The tray menu is in Chinese. Left-click the cat to adjust the physics or enable login startup. Right-click for modes and charms. Use **仅挂小鱼干** to keep your current pointer, or **暂停** to pause. The separate 17-role Windows theme is optional.
 
 **Recovery**　Run `BlackCatFishCursor.exe --native` to reload your Windows scheme and keep the fish. Use `--quit` to close the tray app. See the [bilingual guide](START-HERE.md) for the optional theme and how to remove it.
 

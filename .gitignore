@@ -1,5 +1,7 @@
 /settings.ini
 /settings.ini.new
+/settings.ini.bak
+/settings.ini.corrupt
 /cursor-pack/backup-cursors.json*
 /refs/
 *.exe
@@ -8,6 +10,7 @@
 *.mp4
 *.mov
 *.log
+*.log.prev
 *.tmp
 *.new
 *.user

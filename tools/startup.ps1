@@ -13,6 +13,7 @@ if ($Remove) {
     $shell = New-Object -ComObject WScript.Shell
     $link = $shell.CreateShortcut($file)
     $link.TargetPath = $exe
+    $link.Arguments = '--startup'
     $link.WorkingDirectory = $root
     $link.IconLocation = $exe + ',0'
     $link.Description = '黑猫小鱼干'

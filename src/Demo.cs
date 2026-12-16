@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
@@ -120,6 +120,7 @@ namespace BlackCat {
                         }
                     }
                 }
+                page.SetResolution(96,96); // Stable PNG metadata on scaled desktops.
                 page.Save(Path.Combine(dir,scale==1 ? "demo_1x.png" : "demo_strip.png"),ImageFormat.Png);
             }
         }
@@ -136,6 +137,7 @@ namespace BlackCat {
             using (Graphics g=Graphics.FromImage(frame)) {
                 Settings s=new Settings();
                 Motion m=new Motion(art);
+                frame.SetResolution(96,96);
                 for (int i=-100;i<540;i++) {
                     double t=i*.01;
                     double x=80+194*Smooth((t-.44)/.36)-151*Smooth((t-1.76)/.4)

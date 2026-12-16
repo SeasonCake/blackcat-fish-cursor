@@ -41,6 +41,15 @@ namespace BlackCat {
         [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr context);
         [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
         [DllImport("user32.dll",SetLastError=true)] public static extern bool GetCursorInfo(ref CursorInfo info);
+        [DllImport("user32.dll")] public static extern int GetSystemMetrics(int index);
+        [StructLayout(LayoutKind.Sequential)]
+        public struct RawDevice { public ushort page,usage;public uint flags;public IntPtr target; }
+        [DllImport("user32.dll",SetLastError=true)]
+        public static extern bool RegisterRawInputDevices(ref RawDevice device,uint count,uint size);
+        [DllImport("user32.dll",CharSet=CharSet.Unicode)]
+        public static extern int RegisterWindowMessage(string name);
+        [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
+        [DllImport("user32.dll")] public static extern bool AllowSetForegroundWindow(int processId);
         [DllImport("user32.dll")] public static extern short GetAsyncKeyState(int key);
         [DllImport("user32.dll",EntryPoint="LoadCursorW",SetLastError=true)]
         public static extern IntPtr LoadCursor(IntPtr module,IntPtr id);
@@ -54,7 +63,7 @@ namespace BlackCat {
         [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr handle,int cmd);
         [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr handle,IntPtr after,int x,int y,int cx,int cy,uint flags);
         [DllImport("user32.dll")] public static extern uint MsgWaitForMultipleObjectsEx(
-            int count,IntPtr handles,uint ms,uint mask,uint flags);
+            int count,ref IntPtr handles,uint ms,uint mask,uint flags);
         [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
         [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(Point point);
         [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr handle,uint flags);
@@ -70,13 +79,17 @@ namespace BlackCat {
         [DllImport("user32.dll")] public static extern bool CloseDesktop(IntPtr desktop);
         [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr handle,int attr,out int value,int size);
         [DllImport("kernel32.dll",SetLastError=true)] public static extern IntPtr OpenProcess(uint access,bool inherit,uint pid);
+        [DllImport("kernel32.dll",SetLastError=true)] public static extern bool GetProcessTimes(
+            IntPtr handle,out long created,out long exit,out long kernel,out long user);
+        [DllImport("kernel32.dll",SetLastError=true)] public static extern uint WaitForMultipleObjects(
+            uint count,IntPtr[] handles,bool all,uint timeout);
         [DllImport("kernel32.dll")] public static extern bool CloseHandle(IntPtr handle);
         [DllImport("kernel32.dll",EntryPoint="QueryFullProcessImageNameW",CharSet=CharSet.Unicode,SetLastError=true)]
         public static extern bool QueryFullProcessImageName(IntPtr process,uint flags,StringBuilder buffer,ref uint size);
-        [DllImport("gdi32.dll")] public static extern IntPtr CreateCompatibleDC(IntPtr source);
-        [DllImport("gdi32.dll")] public static extern IntPtr CreateDIBSection(IntPtr dc,ref Dib header,int usage,
+        [DllImport("gdi32.dll",SetLastError=true)] public static extern IntPtr CreateCompatibleDC(IntPtr source);
+        [DllImport("gdi32.dll",SetLastError=true)] public static extern IntPtr CreateDIBSection(IntPtr dc,ref Dib header,int usage,
             out IntPtr bits,IntPtr section,int offset);
-        [DllImport("gdi32.dll")] public static extern IntPtr SelectObject(IntPtr dc,IntPtr obj);
+        [DllImport("gdi32.dll",SetLastError=true)] public static extern IntPtr SelectObject(IntPtr dc,IntPtr obj);
         [DllImport("gdi32.dll")] public static extern bool DeleteObject(IntPtr obj);
         [DllImport("gdi32.dll")] public static extern bool DeleteDC(IntPtr dc);
         [DllImport("winmm.dll")] public static extern uint timeBeginPeriod(uint ms);
@@ -92,7 +105,9 @@ namespace BlackCat {
     // (Start, Search, Win+Tab, Alt+Tab, Quick Settings, Snipping Tool, flyouts)
     // and elevated topmost windows that paint above a normal desktop overlay.
     internal sealed class DesktopGuard {
-        struct ProcInfo {
+        internal struct ProcInfo {
+            public long Created;
+            public double Expires;
             public string Name;
             public bool Elevated;
         }
@@ -112,7 +127,18 @@ namespace BlackCat {
         readonly StringBuilder pathBuf = new StringBuilder(512);
         IntPtr blockedHwnd = IntPtr.Zero;
 
-        public void Reset() { blockedHwnd = IntPtr.Zero; }
+        public void Reset() { blockedHwnd = IntPtr.Zero;procCache.Clear(); }
+        internal bool Cached(uint pid,long created,double now,out ProcInfo info) {
+            return procCache.TryGetValue(pid,out info) && created!=0 &&
+                info.Created==created && now<info.Expires;
+        }
+        internal void Remember(uint pid,ProcInfo info) {
+            if(procCache.Count>=256)procCache.Clear();
+            procCache[pid]=info;
+        }
+        internal static bool CoversPointer(Win.Rect rect,int px,int py) {
+            return rect.Contains(px,py,24);
+        }
 
         public bool IsSecureDesktop() {
             IntPtr desk = Win.OpenInputDesktop(0, false, 1); // DESKTOP_READOBJECTS
@@ -123,13 +149,15 @@ namespace BlackCat {
 
         ProcInfo GetProc(uint pid) {
             ProcInfo info;
-            if (procCache.TryGetValue(pid, out info)) return info;
-            if (procCache.Count > 256) procCache.Clear();
+            double now=Stopwatch.GetTimestamp()/(double)Stopwatch.Frequency;
+            long created=0,exit,kernel,user;
             string name = "";
             bool elevated = false;
             IntPtr limited = Win.OpenProcess(0x1000, false, pid); // PROCESS_QUERY_LIMITED_INFORMATION
             if (limited != IntPtr.Zero) {
                 try {
+                    if(Win.GetProcessTimes(limited,out created,out exit,out kernel,out user) &&
+                       Cached(pid,created,now,out info))return info;
                     uint len = (uint)pathBuf.Capacity;
                     if (Win.QueryFullProcessImageName(limited, 0, pathBuf, ref len) && len > 0)
                         name = Path.GetFileNameWithoutExtension(pathBuf.ToString(0, (int)len));
@@ -142,8 +170,8 @@ namespace BlackCat {
                 if (query != IntPtr.Zero) Win.CloseHandle(query);
                 else if (Marshal.GetLastWin32Error() == 5) elevated = true;
             }
-            info = new ProcInfo { Name = name, Elevated = elevated };
-            procCache[pid] = info;
+            info = new ProcInfo { Name=name, Elevated=elevated, Created=created, Expires=now+5 };
+            Remember(pid,info);
             return info;
         }
 
@@ -215,7 +243,7 @@ namespace BlackCat {
             // 1. Active foreground is a higher-band Windows Shell UI (Start, Search, Win+Tab, Alt+Tab, etc.)
             IntPtr fg = Win.GetForegroundWindow();
             Win.Rect fgRect;
-            if (IsVisibleSurface(fg, out fgRect) && IsProtectedShellOrElevated(fg, true)) {
+            if (IsVisibleSurface(fg, out fgRect) && CoversPointer(fgRect,px,py) && IsProtectedShellOrElevated(fg, true)) {
                 blockedHwnd = fg;
                 return true;
             }
@@ -236,7 +264,7 @@ namespace BlackCat {
             if (blockedHwnd != IntPtr.Zero) {
                 Win.Rect bRect;
                 if (IsVisibleSurface(blockedHwnd, out bRect) &&
-                    (bRect.Contains(px, py, 24) || blockedHwnd == fg)) {
+                    CoversPointer(bRect,px,py)) {
                     return true;
                 }
                 blockedHwnd = IntPtr.Zero;
@@ -263,16 +291,22 @@ namespace BlackCat {
         const int Side=440;
         const int WS_EX_LAYERED=0x80000, WS_EX_TRANSPARENT=0x20, WS_EX_TOPMOST=8,
                   WS_EX_TOOLWINDOW=0x80, WS_EX_NOACTIVATE=0x08000000;
-        readonly IntPtr dc,dib,old;
-        readonly Bitmap pixels;
-        readonly Graphics surface;
-        readonly Action end;
+        IntPtr dc,dib,old;
+        Bitmap pixels;
+        Graphics surface;
+        readonly Action<int,IntPtr> message;
+        readonly Action input;
+        bool registered,disposed;
         readonly Renderer renderer=new Renderer();
         bool visible;
         int zOrderTick;
         public bool Visible { get { return visible; } }
-        public Layer(Action onEnd) {
-            end=onEnd;
+        public Layer(Action<int,IntPtr> onMessage,Action onInput) {
+            message=onMessage;input=onInput;
+            try { Initialize(); }
+            catch { Dispose();throw; }
+        }
+        void Initialize() {
             var cp=new CreateParams();
             cp.Style=unchecked((int)0x80000000); // WS_POPUP
             cp.ExStyle=WS_EX_LAYERED|WS_EX_TRANSPARENT|WS_EX_TOPMOST|WS_EX_TOOLWINDOW|WS_EX_NOACTIVATE;
@@ -284,10 +318,13 @@ namespace BlackCat {
             dib=Win.CreateDIBSection(dc,ref header,0,out bits,IntPtr.Zero,0);
             if (dc==IntPtr.Zero || dib==IntPtr.Zero || bits==IntPtr.Zero) throw new Win32Exception();
             old=Win.SelectObject(dc,dib);
+            if(old==IntPtr.Zero || old==new IntPtr(-1))throw new Win32Exception();
             pixels=new Bitmap(Side,Side,Side*4,PixelFormat.Format32bppPArgb,bits);
             surface=Graphics.FromImage(pixels);
             surface.Clear(Color.Transparent);
-            Present(new Point()); // Check the layered surface before changing any cursor.
+            // Wake an idle frame on mouse input without intercepting any button.
+            var mouse=new Win.RawDevice { page=1,usage=2,flags=0x100,target=Handle };
+            registered=Win.RegisterRawInputDevices(ref mouse,1,(uint)Marshal.SizeOf(typeof(Win.RawDevice)));
         }
 
         public void RaiseTopmost() {
@@ -295,20 +332,23 @@ namespace BlackCat {
             zOrderTick=0;
         }
 
-        void Present(Point origin) {
+        bool Present(Point origin) {
             Point from=Point.Empty;
             Size size=new Size(Side,Side);
             Win.Blend alpha=new Win.Blend {alpha=255,format=1};
             surface.Flush(System.Drawing.Drawing2D.FlushIntention.Sync);
-            if (!Win.UpdateLayeredWindow(Handle,IntPtr.Zero,ref origin,ref size,dc,ref from,0,ref alpha,2))
-                throw new Win32Exception();
+            if(Win.UpdateLayeredWindow(Handle,IntPtr.Zero,ref origin,ref size,dc,ref from,0,ref alpha,2))return true;
+            int error=Marshal.GetLastWin32Error();
+            Clear();
+            DiagLog.Write("UpdateLayeredWindow error="+error);
+            return false;
         }
 
-        public void Paint(Motion m,Settings s) {
+        public bool Paint(Motion m,Settings s) {
             V origin=m.WindowOrigin();
             surface.Clear(Color.Transparent);
             renderer.Paint(surface,m,s,origin,1,false);
-            Present(new Point((int)origin.X,(int)origin.Y));
+            if(!Present(new Point((int)origin.X,(int)origin.Y)))return false;
             if (!visible) {
                 Win.ShowWindow(Handle,4);
                 RaiseTopmost();
@@ -316,23 +356,35 @@ namespace BlackCat {
             } else if (++zOrderTick>=15) {
                 RaiseTopmost();
             }
+            return visible;
         }
         public void Clear() { if (visible) { Win.ShowWindow(Handle,0); visible=false; } }
 
         protected override void WndProc(ref Message msg) {
             switch (msg.Msg) {
                 case 0x84: msg.Result=new IntPtr(-1); return; // HTTRANSPARENT
-                case 0x11: end(); msg.Result=new IntPtr(1); return;
-                case 0x16: if (msg.WParam!=IntPtr.Zero) end(); break;
-                case 0x7e: // WM_DISPLAYCHANGE: the next sampled physical position is authoritative.
-                    Clear(); break;
+                case 0xff: input();break; // WM_INPUT
+                case 0x11: message(msg.Msg,msg.WParam);msg.Result=new IntPtr(1);return;
+                case 0x16:
+                case 0x7e: message(msg.Msg,msg.WParam);break;
             }
             base.WndProc(ref msg);
         }
         public void Dispose() {
-            Clear(); surface.Dispose(); pixels.Dispose(); renderer.Dispose();
-            Win.SelectObject(dc,old); Win.DeleteObject(dib); Win.DeleteDC(dc);
-            DestroyHandle();
+            if(disposed)return;
+            disposed=true;
+            Clear();
+            if(registered) {
+                var mouse=new Win.RawDevice { page=1,usage=2,flags=1 };
+                Win.RegisterRawInputDevices(ref mouse,1,(uint)Marshal.SizeOf(typeof(Win.RawDevice)));
+            }
+            if(surface!=null)surface.Dispose();
+            if(pixels!=null)pixels.Dispose();
+            renderer.Dispose();
+            if(dc!=IntPtr.Zero && old!=IntPtr.Zero && old!=new IntPtr(-1))Win.SelectObject(dc,old);
+            if(dib!=IntPtr.Zero)Win.DeleteObject(dib);
+            if(dc!=IntPtr.Zero)Win.DeleteDC(dc);
+            if(Handle!=IntPtr.Zero)DestroyHandle();
         }
     }
 }

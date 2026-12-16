@@ -1,12 +1,10 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel;
-using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
-using System.Threading;
 
 namespace BlackCat {
     // A cursor frame is a real, visible Windows cursor. The fish lives in a separate layer.
@@ -91,10 +89,14 @@ namespace BlackCat {
         static readonly Dictionary<int,string> roles = new Dictionary<int,string> {
             {32512,"arrow"},{32649,"hand"},{32513,"ibeam"},{32514,"wait"},{32650,"appstarting"},
             {32648,"no"},{32644,"sizewe"},{32645,"sizens"},{32642,"sizenwse"},
-            {32643,"sizenesw"},{32646,"sizeall"}
+            {32643,"sizenesw"},{32646,"sizeall"},{32515,"crosshair"},{32516,"uparrow"}
         };
         readonly Dictionary<IntPtr,int> known=new Dictionary<IntPtr,int>();
-        bool dirty, refresh=true;
+        readonly Dictionary<int,IntPtr> handles=new Dictionary<int,IntPtr>();
+        readonly HashSet<int> dirtyRoles=new HashSet<int>();
+        bool restorePending, refresh=true;
+        internal int DirtyCount { get { return dirtyRoles.Count; } }
+        internal static string Role(int id) { return roles[id]; }
         int lastId;
         Sprite lastSprite;
         V lastX,lastY;
@@ -102,26 +104,42 @@ namespace BlackCat {
         double lastPaint=Double.NegativeInfinity;
         readonly Func<int,IntPtr,bool> install;
         readonly Func<bool> reload;
-        public CursorSlots() : this(Transfer,Reload) {}
+        readonly Func<int,IntPtr> shared;
+        public CursorSlots() : this(Transfer,Reload) { shared=SharedCursor; }
         internal CursorSlots(Func<int,IntPtr,bool> set,Func<bool> reset) {
             install=set;reload=reset;
         }
         internal static bool Reload() { return Win.SystemParametersInfo(0x0057,0,IntPtr.Zero,0); }
         static bool Transfer(int id,IntPtr pointer) {return Win.SetSystemCursor(pointer,id);}
-        public bool IsDirty {get {return dirty;}}
+        public bool IsDirty {get {return restorePending || dirtyRoles.Count!=0;}}
+        internal void Invalidate() {
+            refresh=true;lastId=0;lastSprite=null;lastPaint=Double.NegativeInfinity;
+        }
         public bool TryRestore(bool force) {
-            if(!dirty && !force) return true;
+            if(!IsDirty && !force) return true;
             // Only clear the dirty flag after Windows actually accepted the restore.
-            dirty=true;
-            if(!reload())return false;
-            dirty=false; refresh=true; lastId=0; lastSprite=null;
+            restorePending=true;
+            if(!reload()) {
+                DiagLog.Write("SPI_SETCURSORS error="+Marshal.GetLastWin32Error());
+                return false;
+            }
+            restorePending=false;dirtyRoles.Clear();handles.Clear();Invalidate();
             return true;
         }
 
-        void RefreshHandles() {
+        static IntPtr SharedCursor(int id) { return Win.LoadCursor(IntPtr.Zero,(IntPtr)id); }
+        internal void RefreshHandles(Func<int,IntPtr> load) {
             known.Clear();
             foreach (int id in roles.Keys) {
-                IntPtr h=Win.LoadCursor(IntPtr.Zero,(IntPtr)id);
+                IntPtr old,h=load(id);
+                if(h!=IntPtr.Zero) {
+                    if(handles.TryGetValue(id,out old) && h!=old) {
+                        // A scheme can replace a single role. Retain responsibility for the others.
+                        if(!restorePending)dirtyRoles.Remove(id);
+                        Invalidate();
+                    }
+                    handles[id]=h;
+                }
                 if(h!=IntPtr.Zero) known[h]=known.ContainsKey(h)?0:id;
             }
             refresh=false;
@@ -135,7 +153,7 @@ namespace BlackCat {
             point=new V(ci.position.X,ci.position.Y);
             if((ci.flags&3)!=1 || ci.handle==IntPtr.Zero)return CursorRead.HiddenOrCustom;
             if(native)return CursorRead.Ok;
-            if(refresh || now>=checkAfter) {RefreshHandles();checkAfter=now+1.0;}
+            if(refresh || now>=checkAfter) {RefreshHandles(SharedCursor);checkAfter=now+1.0;}
             if(!known.TryGetValue(ci.handle,out id)||id==0)return CursorRead.HiddenOrCustom;
             role=roles[id];
             return CursorRead.Ok;
@@ -150,19 +168,29 @@ namespace BlackCat {
             IntPtr pointer=IntPtr.Zero;
             try {
                 pointer=PointerFrame.Create(motion,settings);
-                if(!install(id,pointer))return false;
+                if(!install(id,pointer)) {
+                    DiagLog.Write("SetSystemCursor error="+Marshal.GetLastWin32Error());
+                    return false;
+                }
                 pointer=IntPtr.Zero;
-                dirty=true;
+                dirtyRoles.Add(id);
+                // Record the handle resulting from our own write before checking for external changes.
+                if(shared!=null) {
+                    IntPtr installed=shared(id);
+                    if(installed!=IntPtr.Zero) {
+                        IntPtr prior;
+                        if(!handles.TryGetValue(id,out prior) || installed!=prior)refresh=true;
+                        handles[id]=installed;
+                    }
+                }
                 lastSprite=motion.Cursor;lastX=motion.Head.X;lastY=motion.Head.Y;
                 lastId=id;lastPixels=settings.CursorSize;lastPaint=now;
                 return true;
             } catch(Exception e) {
-                Debug.WriteLine(e);return false;
+                DiagLog.Write("cursor frame failed "+e.GetType().Name);return false;
             } finally {
                 if(pointer!=IntPtr.Zero)Win.DestroyCursor(pointer);
             }
         }
     }
 }
-
-

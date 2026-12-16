@@ -34,7 +34,7 @@ try {
             $null = [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip,$src.FullName,"BlackCatFishCursor/$path",[IO.Compression.CompressionLevel]::Optimal)
         }
     } finally { $zip.Dispose() }
-    if (Test-Path -LiteralPath $file) { [IO.File]::Replace($tmp,$file,$null) }
+    if (Test-Path -LiteralPath $file) { [IO.File]::Replace($tmp,$file,[NullString]::Value) }
     else { [IO.File]::Move($tmp,$file) }
     $digest = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()
     [IO.File]::WriteAllText((Join-Path $dir 'SHA256SUMS.txt'),"$digest  BlackCatFishCursor-Windows.zip"+[Environment]::NewLine,[Text.Encoding]::ASCII)
