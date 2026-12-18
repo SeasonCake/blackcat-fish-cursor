@@ -313,7 +313,8 @@ namespace BlackCat {
                     if(restoring)restoreRetry.Fail(now);else restoreRetry.Reset();
                 } else if(initialized && restoring && now>=restoreRetry.Due)Restore(false,now);
                 if(!initialized || restoring)return Blocked(now);
-                if(state.PreferredMode!=0 || state.Paused) {
+                bool wantsCat=PointerMode.HasCat(state.PreferredMode);
+                if(!wantsCat || state.Paused) {
                     if(watcher.State!=WatchState.Stopped)watcher.Dispose();
                 }
                 if(state.Paused) {
@@ -321,19 +322,19 @@ namespace BlackCat {
                     if(ackPending) { live.pauseAck.Set();ackPending=false; }
                     return Blocked(now);
                 }
-                bool elastic=state.PreferredMode==0 && watcher.Poll(now,slots);
+                bool elastic=wantsCat && watcher.Poll(now,slots);
                 if(!elastic && slots.IsDirty) {
                     restoring=true;restoreRetry.Fail(now);
                     return Blocked(now);
                 }
-                if(!EnsureLayer(now))return Blocked(now);
-                int mode=elastic && now>=state.CursorRetry.Due ? 0 : 1;
+                int mode=state.RenderMode(elastic && now>=state.CursorRetry.Due);
+                if(mode==PointerMode.NativeOnly || !EnsureLayer(now))return Blocked(now);
                 if(frame==null || frame.Mode!=mode) {
                     frame=options.ForRender(mode,state.CustomCharmFallback);
                     idle=now;
                 }
                 V point;string role;int id;
-                CursorRead read=slots.Read(mode==1,now,out point,out role,out id);
+                CursorRead read=slots.Read(mode==PointerMode.CharmOnly,now,out point,out role,out id);
                 bool blocked=read!=CursorRead.Ok || guard.ShouldYield(layer,layer.Visible,point);
                 if(!delay.CanDraw(blocked,now)) {
                     if(slots.IsDirty)Restore(false,now);
@@ -348,7 +349,7 @@ namespace BlackCat {
                 // Prove that the surface can be presented before the first role write.
                 if(!layer.Paint(motion,frame)) { LayerFailed(now);return Blocked(now); }
                 state.LayerPresented();
-                if(mode==0) {
+                if(PointerMode.HasCat(mode)) {
                     // Surface creation / GDI can take time. Recheck the guardian at the write boundary.
                     if(!watcher.Poll(clock.Elapsed.TotalSeconds,slots)) {
                         restoring=slots.IsDirty;

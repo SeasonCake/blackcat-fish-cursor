@@ -1,6 +1,14 @@
 ﻿using System;
 
 namespace BlackCat {
+    // Stored IDs stay stable even when the two cat choices are adjacent in the UI.
+    internal static class PointerMode {
+        internal const int Combined=0, CharmOnly=1, Paused=2, CatOnly=3;
+        internal const int NativeOnly=-1; // Temporary fallback. Never written to settings.ini.
+        internal static bool HasCat(int mode) { return mode==Combined || mode==CatOnly; }
+        internal static bool HasCharm(int mode) { return mode==Combined || mode==CharmOnly; }
+    }
+
     internal enum Intent { Update, Select, Pause, Resume, Retry, Native, Lifecycle }
     internal enum FallbackReason {
         None, WatcherStarting, WatcherFailed, CursorDenied, LayerRecovering,
@@ -35,7 +43,11 @@ namespace BlackCat {
                     case FallbackReason.TempPaused: text="临时暂停（已还原光标）";break;
                     case FallbackReason.SessionEnding: text="等待系统结束会话";break;
                     case FallbackReason.Suspended: text="系统暂挂";break;
-                    default: text=EffectiveMode==0 ? "弹性黑猫运行中" : EffectiveMode==1 ? "仅挂小鱼干" : "已暂停";break;
+                    default:
+                        text=EffectiveMode==PointerMode.CatOnly ? "仅弹性黑猫" :
+                            EffectiveMode==PointerMode.Combined ? "弹性黑猫运行中" :
+                            EffectiveMode==PointerMode.CharmOnly ? "仅挂小鱼干" : "已暂停";
+                        break;
                 }
                 return CustomCharmFallback ? text+" · PNG 暂用鱼干" : text;
             }
@@ -93,6 +105,10 @@ namespace BlackCat {
             CursorRetry.Fail(now);
             return false;
         }
+        internal int RenderMode(bool catReady) {
+            if(catReady || !PointerMode.HasCat(PreferredMode))return PreferredMode;
+            return PreferredMode==PointerMode.CatOnly ? PointerMode.NativeOnly : PointerMode.CharmOnly;
+        }
         internal RuntimeStatus Status(WatchState watcher,bool restoring,bool denied) {
             int mode=PreferredMode;
             FallbackReason reason=FallbackReason.None;
@@ -100,13 +116,14 @@ namespace BlackCat {
             else if(Session.Suspended) { mode=2;reason=Session.Ending ? FallbackReason.SessionEnding : FallbackReason.Suspended; }
             else if(TempPaused) { mode=2;reason=FallbackReason.TempPaused; }
             else if(mode!=2 && LayerRecovering) { mode=2;reason=FallbackReason.LayerRecovering; }
-            else if(mode==0 && (denied || watcher!=WatchState.Ready)) {
-                mode=1;
+            else if(PointerMode.HasCat(mode) && (denied || watcher!=WatchState.Ready)) {
+                mode=RenderMode(false);
                 reason=denied ? FallbackReason.CursorDenied : watcher==WatchState.Starting ?
                     FallbackReason.WatcherStarting : FallbackReason.WatcherFailed;
             }
-            if(reason==FallbackReason.None && CustomCharmFallback)reason=FallbackReason.CustomCharmFallback;
-            return new RuntimeStatus(Epoch,PreferredMode,mode,reason,CustomCharmFallback);
+            bool showFallback=CustomCharmFallback && PointerMode.HasCharm(mode);
+            if(reason==FallbackReason.None && showFallback)reason=FallbackReason.CustomCharmFallback;
+            return new RuntimeStatus(Epoch,PreferredMode,mode,reason,showFallback);
         }
     }
 }

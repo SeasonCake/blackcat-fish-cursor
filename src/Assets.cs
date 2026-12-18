@@ -62,8 +62,10 @@ namespace BlackCat {
             // The writer always emits all ten fields, including an empty CustomPng.
             string stars=fields["Sparkles"].ToLowerInvariant();
             if(stars!="true" && stars!="false" && stars!="0" && stars!="1")throw new InvalidDataException();
+            // Unknown high IDs used to clamp to pause. Do not enable cursor writes for them.
+            int mode=(int)Number(fields["Mode"],0,PointerMode.CatOnly+1);
             return new Settings {
-                PreferredMode=(int)Number(fields["Mode"],0,2), Style=(int)Number(fields["Style"],0,2),
+                PreferredMode=mode>PointerMode.CatOnly ? PointerMode.Paused : mode, Style=(int)Number(fields["Style"],0,2),
                 Charm=(int)Number(fields["Charm"],0,2), CursorSize=(int)Number(fields["CursorSize"],36,96),
                 CharmSize=(int)Number(fields["CharmSize"],28,72), Length=(int)Number(fields["RopeLength"],24,96),
                 Strength=Number(fields["Strength"],0,1.5,false), MaxStretch=Number(fields["MaxStretch"],1,2.2,false),

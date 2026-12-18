@@ -71,17 +71,18 @@ namespace BlackCat {
             if (distance.Length<.5 || click) follower=point;
             V lag=point-follower;
             clock+=dt;
+            bool cat=PointerMode.HasCat(s.Mode);
             bool expressive=role=="arrow" || role=="hand";
             if (click) {
                 squashSpeed=13*s.Strength;
                 if (s.Sparkles) {
                     Stars.Clear();
                     V offset=role=="hand" ? new V(.13,.39) : new V(.45,.40);
-                    V center=point+(s.Mode==0 && expressive ? offset*s.CursorSize : new V(0,5));
+                    V center=point+(cat && expressive ? offset*s.CursorSize : new V(0,5));
                     for (int i=0;i<6;i++) {
                         double a=i*Math.PI/3-.35;
                         V v=new V(Math.Cos(a),Math.Sin(a));
-                        Stars.Add(new Star {Pos=center+v*(s.Mode==0 ? s.CursorSize*.44 : 13), Vel=v*(125+27*(i%3))+new V(0,-57),
+                        Stars.Add(new Star {Pos=center+v*(cat ? s.CursorSize*.44 : 13), Vel=v*(125+27*(i%3))+new V(0,-57),
                             Life=.43, Radius=(i%2==0 ? 5.3 : 3.8)});
                     }
                 }
@@ -96,8 +97,8 @@ namespace BlackCat {
             }
             if (role=="wait" || role=="appstarting") role+="_"+((int)(clock/.0875)%8);
             else if (expressive && down) role+="_click";
-            Cursor=s.Mode==0 ? art[role] : null;
-            Fish=art[s.Charm==2 ? "custom" : s.Charm==1 ? "fish_bone" : "dried_fish"];
+            Cursor=cat ? art[role] : null;
+            Fish=PointerMode.HasCharm(s.Mode) ? art[s.Charm==2 ? "custom" : s.Charm==1 ? "fish_bone" : "dried_fish"] : null;
 
             double targetTilt=Clamp(velocity.X*.00053*s.Strength,.48869);
             double targetTurn=velocity.Length>58 ? Wrap(Math.Atan2(velocity.Y,velocity.X)
@@ -123,8 +124,13 @@ namespace BlackCat {
                 root=Head.Map(Cursor.Anchor);
             }
 
+            if (Fish==null) {
+                ready=true;
+                lastStep=0;
+                return;
+            }
             V lastRoot=Rope[0];
-            if (!ready || (root-lastRoot).Length>175) {
+            if (!ready || lastStep==0 || (root-lastRoot).Length>175) {
                 for (int i=0;i<N;i++) previous[i]=Rope[i]=root+new V(0,s.Length*i/(N-1.0));
                 ready=true; lastRoot=root; lastStep=h; fishAngle=0;
             }
@@ -152,7 +158,7 @@ namespace BlackCat {
             return 6+Math.Min(4,(int)(displacement/16));
         }
         internal bool Settled {
-            get { return Stars.Count==0 && velocity.Length<1 && (Rope[N-1]-previous[N-1]).Length<.16; }
+            get { return Stars.Count==0 && velocity.Length<1 && (Fish==null || (Rope[N-1]-previous[N-1]).Length<.16); }
         }
         void RopeStep(V root,double segment,double dt) {
             int passes=ConstraintPasses((root-Rope[0]).Length);
@@ -195,9 +201,11 @@ namespace BlackCat {
         // of cursor scale, turn, stretch and rope length to keep the art inside.
         public V WindowOrigin() {
             V origin=Tip-new V(220,172);
-            for (int i=0;i<N;i++) Include(ref origin,Rope[i]);
+            if (Fish!=null) {
+                for (int i=0;i<N;i++) Include(ref origin,Rope[i]);
+            }
             if (Cursor!=null) Bounds(ref origin,Head);
-            Bounds(ref origin,Pendant);
+            if (Fish!=null) Bounds(ref origin,Pendant);
             return new V(Math.Round(origin.X),Math.Round(origin.Y));
         }
         static void Bounds(ref V origin,Pose p) {

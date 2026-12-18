@@ -160,7 +160,7 @@ namespace BlackCat {
         }
 
         public bool Present(int id,Motion motion,Settings settings,double now) {
-            if(!roles.ContainsKey(id) || motion.Cursor==null || settings.Mode!=0)return false;
+            if(!roles.ContainsKey(id) || motion.Cursor==null || !PointerMode.HasCat(settings.Mode))return false;
             // World position is already handled by Windows. No write for an idle pointer.
             if(lastId==id && lastSprite==motion.Cursor && settings.CursorSize==lastPixels &&
                 ((motion.Head.X-lastX).Length<.18 && (motion.Head.Y-lastY).Length<.18

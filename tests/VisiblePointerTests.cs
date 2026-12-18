@@ -76,17 +76,22 @@ namespace BlackCat {
                     var settings=new Settings();
                     var motion=new Motion(art);
                     var roles=new[]{"arrow","hand","wait","appstarting","ibeam","sizewe","sizenwse","sizenesw","sizeall","sizens","no","crosshair","uparrow"};
-                    using(var g=Graphics.FromImage(sheet)){
-                        for(int k=0;k<8;k++) {
-                            motion.Reset();settings.Style=(k==2?1:0);
-                            for(int t=0;t<95;t++){
-                                int dx=t<80?0:(t-80)*(k==1?3:k==2?-4:0);
-                                motion.Step(settings,new V(-525+dx,120),k<4?"arrow":roles[k-3],(k==3||k==4)&&t>88,1.0/90);
+                    foreach(int mode in new[]{PointerMode.Combined,PointerMode.CatOnly}) {
+                        settings.Mode=mode;
+                        using(var g=Graphics.FromImage(sheet)){
+                            for(int k=0;k<8;k++) {
+                                motion.Reset();settings.Style=(k==2?1:0);
+                                for(int t=0;t<95;t++){
+                                    int dx=t<80?0:(t-80)*(k==1?3:k==2?-4:0);
+                                    motion.Step(settings,new V(-525+dx,120),k<4?"arrow":roles[k-3],(k==3||k==4)&&t>88,1.0/90);
+                                }
+                                Render(motion,settings,rd,g,k);
                             }
-                            Render(motion,settings,rd,g,k);
                         }
+                        if(args.Length>0)sheet.Save(mode==PointerMode.Combined ? args[0] :
+                            System.IO.Path.ChangeExtension(args[0],"cat-only.png"),ImageFormat.Png);
                     }
-                    if(args.Length>0)sheet.Save(args[0],ImageFormat.Png);
+                    settings.Mode=PointerMode.Combined;
                     Check(!bad,"native comparison"); var proc=Process.GetCurrentProcess();
                     int before=GetGuiResources(proc.Handle,0),users=GetGuiResources(proc.Handle,1);
                     for(int style=0;style<3;style++)foreach(int size in new[]{36,56,96})foreach(string role in roles) {

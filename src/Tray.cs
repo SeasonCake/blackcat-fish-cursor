@@ -26,7 +26,8 @@ namespace BlackCat {
     }
 
     internal sealed class Tray : ApplicationContext {
-        internal static readonly string[] Modes={"弹性黑猫 + 挂小鱼干","仅挂小鱼干（保留原生光标）","暂停"};
+        internal static readonly string[] Modes={"弹性黑猫 + 挂小鱼干","仅弹性黑猫","仅挂小鱼干（保留原生光标）","暂停"};
+        internal static readonly int[] ModeIds={PointerMode.Combined,PointerMode.CatOnly,PointerMode.CharmOnly,PointerMode.Paused};
         internal static readonly string[] Styles={"果冻拉伸","Q弹微倾","随向旋转"};
         internal static readonly string[] Charms={"金黄小鱼干","迷你鱼骨头","浏览自定义 PNG…"};
         internal Settings Options;
@@ -39,7 +40,7 @@ namespace BlackCat {
         readonly TrayWindow listener;
         readonly StartupManager startup=new StartupManager();
         readonly ToolStripMenuItem[] modes,styles,charms;
-        readonly ToolStripMenuItem fx,header,login,retry;
+        readonly ToolStripMenuItem fx,header,login,retry,styleMenu,charmMenu;
         readonly Font menuFont=new Font("Microsoft YaHei UI",9.5f),bold=new Font("Microsoft YaHei UI",9.5f,FontStyle.Bold);
         SettingsWindow window;
         volatile bool closing;
@@ -63,8 +64,10 @@ namespace BlackCat {
             menu.Items.Add(new ToolStripSeparator());
             modes=Group(menu.Items,Modes,ChooseMode);
             menu.Items.Add(new ToolStripSeparator());
-            styles=Group(Sub("弹性风格"),Styles,ChooseStyle);
-            charms=Group(Sub("切换挂件"),Charms,ChooseCharm);
+            styleMenu=Sub("弹性风格");
+            charmMenu=Sub("切换挂件");
+            styles=Group(styleMenu.DropDownItems,Styles,ChooseStyle);
+            charms=Group(charmMenu.DropDownItems,Charms,ChooseCharm);
             fx=new ToolStripMenuItem("点击星光特效",null,delegate { Sparkles(!Options.Sparkles); });
             menu.Items.Add(fx);
             menu.Items.Add(new ToolStripSeparator());
@@ -109,7 +112,7 @@ namespace BlackCat {
             if(Options.Dirty) {
                 Tip("设置未保存","请检查目录的写入权限，程序将自动重试。");
                 saveTimer.Interval=3000;saveTimer.Start();
-            } else if(fallback)Tip("暂用金黄小鱼干","自定义 PNG 暂时无法读取，已保留原路径。可在设置中重试。");
+            } else if(fallback && PointerMode.HasCharm(Options.PreferredMode))Tip("暂用金黄小鱼干","自定义 PNG 暂时无法读取，已保留原路径。可在设置中重试。");
             live.Start();
         }
         void Tip(string title,string text) {
@@ -127,10 +130,10 @@ namespace BlackCat {
             try { dispatcher.BeginInvoke((Action)delegate { if(!closing)callback(); }); }
             catch(InvalidOperationException) {}
         }
-        ToolStripItemCollection Sub(string title) {
+        ToolStripMenuItem Sub(string title) {
             var parent=new ToolStripMenuItem(title);
             menu.Items.Add(parent);
-            return parent.DropDownItems;
+            return parent;
         }
         static ToolStripMenuItem[] Group(ToolStripItemCollection parent,string[] names,Action<int> choose) {
             var group=new ToolStripMenuItem[names.Length];
@@ -156,8 +159,9 @@ namespace BlackCat {
             CheckStartup();
         }
         internal void ChooseMode(int index) {
-            bool dirty=Options.PreferredMode!=index;
-            Options.PreferredMode=index;
+            int selected=ModeIds[index];
+            bool dirty=Options.PreferredMode!=selected;
+            Options.PreferredMode=selected;
             Apply(Intent.Select,null,dirty);
         }
         internal void ChooseStyle(int index) {
@@ -217,12 +221,11 @@ namespace BlackCat {
             return "已自动保存";
         }
         void Refresh() {
-            for(int i=0;i<3;i++) {
-                modes[i].Checked=Options.PreferredMode==i;
-                styles[i].Checked=Options.Style==i;
-                styles[i].Enabled=Options.PreferredMode==0;
-                charms[i].Checked=Options.Charm==i;
-            }
+            for(int i=0;i<modes.Length;i++)modes[i].Checked=Options.PreferredMode==ModeIds[i];
+            styleMenu.Enabled=PointerMode.HasCat(Options.PreferredMode);
+            charmMenu.Enabled=Options.PreferredMode!=PointerMode.CatOnly;
+            for(int i=0;i<styles.Length;i++)styles[i].Checked=Options.Style==i;
+            for(int i=0;i<charms.Length;i++)charms[i].Checked=Options.Charm==i;
             fx.Checked=Options.Sparkles;
             login.Checked=startupInfo.State==StartupState.EnabledCurrent || startupInfo.State==StartupState.EnabledOtherPath;
             login.ToolTipText=startupInfo.State==StartupState.EnabledOtherPath ? "点击修复自启路径  "+startupInfo.Target :
@@ -266,7 +269,7 @@ namespace BlackCat {
         readonly TrackBar[] bars=new TrackBar[4];
         readonly Label[] values=new Label[4],titles=new Label[4];
         readonly CheckBox stars,login;
-        readonly Label status,saved,note,heading,subtitle,styleLabel;
+        readonly Label status,saved,note,heading,subtitle,styleLabel,charmLabel;
         readonly Button retry,repair;
         readonly LinkLabel log;
         readonly ToolTip hints=new ToolTip();
@@ -308,7 +311,7 @@ namespace BlackCat {
             mode=Choice(154,Tray.Modes,delegate(int n) { tray.ChooseMode(n); });
             styleLabel=Caption("弹性风格",24,195,112);
             style=Choice(195,Tray.Styles,delegate(int n) { tray.ChooseStyle(n); });
-            Caption("挂件",24,236,112);
+            charmLabel=Caption("挂件",24,236,112);
             charm=Choice(236,Tray.Charms,delegate(int n) { tray.ChooseCharm(n); });
 
             string[] names={"光标大小","挂件大小","绳子长度","弹性强度"};
@@ -378,13 +381,15 @@ namespace BlackCat {
         internal void Sync(Settings s,RuntimeStatus current,StartupInfo startup) {
             syncing=true;
             try {
-                mode.SelectedIndex=s.PreferredMode;style.SelectedIndex=s.Style;charm.SelectedIndex=s.Charm;
-                style.Enabled=styleLabel.Enabled=s.PreferredMode==0;stars.Checked=s.Sparkles;
+                mode.SelectedIndex=Array.IndexOf(Tray.ModeIds,s.PreferredMode);style.SelectedIndex=s.Style;charm.SelectedIndex=s.Charm;
+                style.Enabled=styleLabel.Enabled=PointerMode.HasCat(s.PreferredMode);
+                charm.Enabled=charmLabel.Enabled=s.PreferredMode!=PointerMode.CatOnly;
+                stars.Checked=s.Sparkles;
                 bars[0].Value=s.CursorSize;bars[1].Value=s.CharmSize;
                 bars[2].Value=s.Length;bars[3].Value=(int)Math.Round(s.Strength*10);
                 for(int i=0;i<4;i++) {
                     values[i].Text=i==3 ? s.Strength.ToString("0.0") : bars[i].Value+" px";
-                    bars[i].Enabled=values[i].Enabled=titles[i].Enabled=i==1 || i==2 || s.PreferredMode==0;
+                    bars[i].Enabled=values[i].Enabled=titles[i].Enabled=(i==1 || i==2) ? charm.Enabled : style.Enabled;
                 }
                 status.Text="● "+(current==null ? "正在启动" : current.Text);
                 saved.Text=Tray.SaveText(s);

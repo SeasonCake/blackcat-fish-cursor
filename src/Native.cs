@@ -298,7 +298,7 @@ namespace BlackCat {
         readonly Action input;
         bool registered,disposed;
         readonly Renderer renderer=new Renderer();
-        bool visible;
+        bool visible,presented;
         int zOrderTick;
         public bool Visible { get { return visible; } }
         public Layer(Action<int,IntPtr> onMessage,Action onInput) {
@@ -345,10 +345,15 @@ namespace BlackCat {
         }
 
         public bool Paint(Motion m,Settings s) {
+            // Verify the surface once. Between sparkles the native cat needs no overlay.
+            bool empty=m.Fish==null && m.Stars.Count==0;
+            if (empty && presented) { Clear();return true; }
             V origin=m.WindowOrigin();
             surface.Clear(Color.Transparent);
             renderer.Paint(surface,m,s,origin,1,false);
             if(!Present(new Point((int)origin.X,(int)origin.Y)))return false;
+            presented=true;
+            if (empty) { Clear();return true; }
             if (!visible) {
                 Win.ShowWindow(Handle,4);
                 RaiseTopmost();

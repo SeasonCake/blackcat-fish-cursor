@@ -6,7 +6,7 @@
 
 **[下载 Windows 版](https://github.com/SeasonCake/blackcat-fish-cursor/releases/latest/download/BlackCatFishCursor-Windows.zip)**　·　**[下载 Mac 版](https://github.com/SeasonCake/blackcat-fish-cursor/releases/latest/download/BlackCatFishCursor-macOS.zip)**　·　[全部版本](https://github.com/SeasonCake/blackcat-fish-cursor/releases)
 
-Windows 上，黑猫就是鼠标指针。Mac 上，黑猫跟在系统指针旁边。两边都可以只挂一条鱼。
+Windows 上，黑猫就是鼠标指针。Mac 上，黑猫跟在系统指针旁边。两边都可以只挂一条鱼。Windows 也能只留弹性黑猫。
 
 On Windows the cat is your cursor. On Mac it follows the pointer. You can keep just the fish on either one.
 
@@ -32,6 +32,7 @@ macOS 13 及以上，支持 Apple 芯片和 Intel。打开应用，点菜单栏�
 | 想要的效果 | 在哪里选 |
 | --- | --- |
 | 整只猫会回弹，点一下有星光 | 托盘 → 弹性黑猫 + 挂小鱼干 |
+| 只要弹性黑猫，隐藏绳子和挂件 | 托盘 → 仅弹性黑猫，星光可单独开关 |
 | 保持自己的鼠标，只挂一条鱼 | 托盘 → 仅挂小鱼干 |
 | 关掉挂件，仍用原生黑猫 | 先装可选原生包，再退出托盘程序 |
 
@@ -39,7 +40,7 @@ macOS 13 及以上，支持 Apple 芯片和 Intel。打开应用，点菜单栏�
 
 ### Windows quick start
 
-Extract the entire release ZIP and run `BlackCatFishCursor.exe`. The tray menu is in Chinese. Left-click the cat to adjust the physics or enable login startup. Right-click for modes and charms. Use **仅挂小鱼干** to keep your current pointer, or **暂停** to pause. The separate 17-role Windows theme is optional.
+Extract the entire release ZIP and run `BlackCatFishCursor.exe`. The tray menu is in Chinese. Left-click the cat to adjust the physics or enable login startup. Right-click for modes and charms. Choose **仅弹性黑猫** for the elastic cursor without a charm. Use **仅挂小鱼干** to keep your current pointer, or **暂停** to pause. The separate 17-role Windows theme is optional.
 
 **Recovery**　Run `BlackCatFishCursor.exe --native` to reload your Windows scheme and keep the fish. Use `--quit` to close the tray app. See the [bilingual guide](START-HERE.md) for the optional theme and how to remove it.
 

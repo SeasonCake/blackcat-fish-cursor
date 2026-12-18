@@ -40,15 +40,17 @@ namespace BlackCat {
             g.SmoothingMode=SmoothingMode.AntiAlias;
             g.PixelOffsetMode=PixelOffsetMode.Half;
             g.InterpolationMode=InterpolationMode.Bilinear;
-            for (int i=0;i<path.Length;i++) path[i]=(m.Rope[i]-origin).Point;
-            g.DrawCurve(outer,path,.42f);
-            g.DrawCurve(cord,path,.42f);
-            g.DrawCurve(braid,path,.42f);
-            DrawSprite(g,m.Fish,m.Pendant,s.CharmSize*scale,origin);
-            PointF ring=path[path.Length-1];
-            float radius = s.Charm==2 ? 2.2f : s.CharmSize*.051f;
-            g.DrawEllipse(outer,ring.X-radius,ring.Y-radius,2*radius,2*radius);
-            g.DrawEllipse(cord,ring.X-radius,ring.Y-radius,2*radius,2*radius);
+            if (m.Fish!=null) {
+                for (int i=0;i<path.Length;i++) path[i]=(m.Rope[i]-origin).Point;
+                g.DrawCurve(outer,path,.42f);
+                g.DrawCurve(cord,path,.42f);
+                g.DrawCurve(braid,path,.42f);
+                DrawSprite(g,m.Fish,m.Pendant,s.CharmSize*scale,origin);
+                PointF ring=path[path.Length-1];
+                float radius = s.Charm==2 ? 2.2f : s.CharmSize*.051f;
+                g.DrawEllipse(outer,ring.X-radius,ring.Y-radius,2*radius,2*radius);
+                g.DrawEllipse(cord,ring.X-radius,ring.Y-radius,2*radius,2*radius);
+            }
             if (includeHead && m.Cursor!=null) DrawSprite(g,m.Cursor,m.Head,s.CursorSize*scale,origin);
             foreach (Star t in m.Stars) {
                 V center=t.Pos-origin;

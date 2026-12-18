@@ -16,6 +16,7 @@ namespace BlackCat {
             try {
                 SettingsTests(dir,art);
                 ModeStateTests();
+                CatOnlyTests(dir,art);
                 StartupTests(dir);
                 ExitWatchTests(art);
                 DesktopGuardTests();
@@ -93,6 +94,71 @@ namespace BlackCat {
                 retry.Fail(now);Check(retry.Due==now+delay,"backoff");now=retry.Due;
             }
             Console.WriteLine("ModeStateTests OK");
+        }
+        static void CatOnlyTests(string dir,Art art) {
+            Check(Tray.Modes.Length==4 && Tray.ModeIds.Length==4,"tray choices");
+            int[] expected={0,3,1,2};
+            string path=Path.Combine(dir,"cat-only.ini");
+            var s=Settings.Load(path);
+            s.CustomPng=Path.Combine(dir,"unavailable.png");s.Charm=2;s.Length=77;
+            for(int i=0;i<expected.Length;i++) {
+                s.PreferredMode=Tray.ModeIds[i];s.MarkDirty();
+                Check(s.Save(),"mode save");
+                s=Settings.Load(path);
+                Check(s.Loaded==LoadStatus.Loaded && s.PreferredMode==expected[i] &&
+                      s.Charm==2 && s.Length==77 && s.CustomPng.EndsWith("unavailable.png"),"mode round trip "+i);
+            }
+            File.WriteAllText(path,File.ReadAllText(path).Replace("Mode=2","Mode=99"));
+            Check(Settings.Load(path).PreferredMode==PointerMode.Paused,"unknown mode stays paused");
+            var state=new ModeState();
+            state.Apply(1,3,Intent.Select,true);
+            var status=state.Status(WatchState.Ready,false,false);
+            Check(status.Text=="仅弹性黑猫" && status.EffectiveMode==3 && !status.Retry,"cat status");
+            Check(state.Status(WatchState.Lost,false,false).EffectiveMode==PointerMode.NativeOnly &&
+                  state.Status(WatchState.Ready,false,true).EffectiveMode==PointerMode.NativeOnly,"no fallback fish");
+            state.Apply(2,3,Intent.Pause,true);
+            Check(state.Paused && state.Status(WatchState.Ready,false,false).EffectiveMode==2,"cat pause");
+            state.Apply(3,3,Intent.Resume,true);
+            Check(!state.Paused && state.RenderMode(true)==3,"cat resume");
+            state.Apply(4,0,Intent.Select,true);
+            Check(state.Status(WatchState.Ready,false,false).CustomCharmFallback,"restore PNG warning");
+            var both=new Settings();
+            var normal=new Motion(art);
+            var cat=new Motion(art);
+            var slots=MockSlots(delegate { return true; });
+            s.Mode=3;
+            using(var canvas=new Bitmap(440,440))
+            using(var g=Graphics.FromImage(canvas))
+            using(var renderer=new Renderer()) {
+                for(int style=0;style<3;style++) {
+                    both.Style=s.Style=style;
+                    normal.Reset();cat.Reset();
+                    for(int t=0;t<90;t++) {
+                        var point=new V(-1250+t*3,270);
+                        bool down=t>=20 && t<30;
+                        normal.Step(both,point,"arrow",down,1.0/90);
+                        cat.Step(s,point,"arrow",down,1.0/90);
+                        Check(cat.Fish==null && cat.Cursor==normal.Cursor &&
+                              (cat.Head.Map(cat.Cursor.Hot)-point).Length<1e-6 &&
+                              (cat.Head.X-normal.Head.X).Length<1e-6 && (cat.Head.Y-normal.Head.Y).Length<1e-6,
+                              "unchanged cat physics");
+                        if(t==20)Check(cat.Stars.Count==6,"click sparkles");
+                    }
+                    Check(cat.Stars.Count==0 && slots.Present(32512,cat,s,style+1),"cat cursor role");
+                    g.Clear(Color.Transparent);
+                    renderer.Paint(g,cat,s,cat.WindowOrigin(),1,false);
+                    for(int y=0;y<canvas.Height;y++)for(int x=0;x<canvas.Width;x++)
+                        Check(canvas.GetPixel(x,y).A==0,"unexpected charm, ring or cord");
+                }
+                s.Sparkles=false;
+                cat.Step(s,new V(-983,270),"arrow",true,.01);
+                Check(cat.Stars.Count==0,"stars disabled");
+                cat.Step(both,new V(-983,270),"arrow",false,.01);
+                Check(cat.Fish==art["dried_fish"] && (cat.Pendant.Map(cat.Fish.Anchor)-cat.Rope[Motion.N-1]).Length<1e-6,
+                      "rope restored after cat-only");
+            }
+            Check(slots.TryRestore(true),"restore cat roles");
+            Console.WriteLine("CatOnlyTests OK (modes, recovery, 3 styles, hotspot, empty overlay, sparkles)");
         }
         static void StartupTests(string dir) {
             string legacy=null;
@@ -288,6 +354,22 @@ namespace BlackCat {
                         }
                     }
                     Check(sliders==4,"slider count");
+                    options.PreferredMode=PointerMode.CatOnly;
+                    form.Sync(options,new RuntimeStatus(2,3,3,FallbackReason.None,false),startup);
+                    int boxes=0;
+                    sliders=0;
+                    foreach(Control control in page.Controls) {
+                        var combo=control as ComboBox;
+                        if(combo!=null) {
+                            if(boxes==0)Check(combo.Text=="仅弹性黑猫","cat mode selected");
+                            Check(combo.Enabled==(boxes!=2),"cat dropdowns");boxes++;
+                        }
+                        if(control is TrackBar) {
+                            Check(control.Enabled==(sliders==0 || sliders==3),"cat sliders");sliders++;
+                        }
+                    }
+                    Check(boxes==3,"dropdown count");
+                    options.PreferredMode=1;
                     CheckText(page,dpi);
                     CheckFontsLive(page);
                     if(dpi==144)Console.WriteLine("150% 2560x1440 offline client {0}x{1}",page.Width,page.Height);
@@ -302,7 +384,7 @@ namespace BlackCat {
                 Check(parent.ClientRectangle.Contains(control.Bounds),"layout bounds "+control.Text);
                 if(control is Label || control is ButtonBase || control is ComboBox) {
                     var combo=control as ComboBox;
-                    string text=combo==null ? control.Text : Tray.Modes[1];
+                    string text=combo==null ? control.Text : Tray.Modes[Array.IndexOf(Tray.ModeIds,PointerMode.CharmOnly)];
                     Size size=TextRenderer.MeasureText(text,control.Font,Size.Empty,
                         TextFormatFlags.SingleLine|TextFormatFlags.NoPadding);
                     int extra=combo!=null || control is CheckBox ? 32 : 10;

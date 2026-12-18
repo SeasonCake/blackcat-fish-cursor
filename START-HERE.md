@@ -4,6 +4,8 @@
 
 **第一次运行**　将整个 ZIP 解压到固定且可写的目录，双击 `BlackCatFishCursor.exe`。默认开启弹性黑猫。请保留旁边的 `assets` 文件夹。右下角托盘里的小猫可能收在上箭头中。左键点击打开设置，右键切换模式，选择「退出」关闭程序。程序已运行时，再次双击 EXE 也能打开设置。
 
+**只要小猫**　右键托盘图标选「仅弹性黑猫」，或在设置的「模式」中选择。绳子、挂环和挂件会一起隐藏，弹性风格和点击星光仍可调整。切回带挂件的模式会沿用上次的挂件和绳长。无需安装原生包。
+
 **只挂小鱼干**　双击 `一键恢复指针.bat`。它会重载当前 Windows 光标并保存「仅挂小鱼干」。如果遇到指针异常，也可以在此文件夹中运行 `BlackCatFishCursor.exe --native`。「立即还原系统光标」只临时暂停，点设置里的「立即重试」回到原模式。要记住暂停状态，请直接选择「暂停」。若系统仍未恢复，先保存工作，再注销重新登录。
 
 **挂件与动效**　设置里可以调光标大小、挂件大小、绳长和弹性。自定义挂件用透明 PNG，建议把挂点留在顶部中央，宽高各不超过 4096。程序会记住图片路径。若图片暂时无法读取，会先显示小鱼干。图片恢复后可点「立即重试」。
@@ -21,6 +23,7 @@ Extract the complete ZIP to a writable folder. Run `BlackCatFishCursor.exe` and 
 | Tray label | Action |
 | --- | --- |
 | 弹性黑猫 + 挂小鱼干 | Elastic cat, click effects and swinging charm |
+| 仅弹性黑猫 | Elastic cat without rope or charm. Click sparkles are optional. |
 | 仅挂小鱼干 | Keep the current Windows pointer and add a charm |
 | 暂停 / 退出 | Pause / exit |
 | 弹性风格 | Stretch, tilt or rotate |
